@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell
 import "../singletons"
 
-// Skua's settings window: four tabs, switched by the chips at the top-left.
+// Skua's settings window: four tabs, switched by the chips at the top-left,
+// and Skua's icon and name at the top-right.
 //
 //   Layout     the bar's pill layout — opened by the tools pill's gear, a
 //              right-click on the launcher, or Mod+B
@@ -44,6 +45,35 @@ FloatingWindow {
         // A page that wants Esc for itself — the wallpaper search field with
         // text in it — accepts the key before it reaches here.
         Keys.onEscapePressed: BarConfig.settingsOpen = false
+
+        // Skua's icon and its name, in the face of a product's name
+        // (Theme.nameFamily). At 20 px its capitals are 14 px, half the icon;
+        // they sit a pixel above the middle of their line, hence the offset.
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 24
+            anchors.verticalCenter: tabs.verticalCenter
+            spacing: 8
+
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28
+                height: 28
+                // Drawn at twice the size, so it stays sharp on a scaled screen.
+                sourceSize: Qt.size(56, 56)
+                source: Qt.resolvedUrl("../assets/logo/skua-icon.svg")
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: 1
+                text: "Skua"
+                color: Theme.t1
+                font.family: Theme.nameFamily
+                font.pixelSize: 20
+            }
+        }
 
         Row {
             id: tabs

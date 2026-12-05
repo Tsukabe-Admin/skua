@@ -148,4 +148,16 @@ Singleton {
     // Type
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property int fontSize: 13
+    // The face of a product's name (Skua's own, in the settings window):
+    // Skerrie Caps, the typeface every product of Skerrie, Skua's maker, writes
+    // its name in. It has capitals and numbers only and shows small letters as
+    // capitals; the bar and every sentence stay in the font above. The file is
+    // part of Skua (assets/fonts, SIL Open Font License) and the family is read
+    // from it, so nothing has to be installed.
+    readonly property string nameFamily: nameFace.name
+
+    FontLoader {
+        id: nameFace
+        source: Qt.resolvedUrl("../assets/fonts/SkerrieCaps.ttf")
+    }
 }
