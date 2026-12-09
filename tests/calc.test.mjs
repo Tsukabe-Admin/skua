@@ -64,6 +64,22 @@ test("operators bind as in arithmetic", () => {
     assert.equal(shown("-2^2"), "-4");
     assert.equal(shown("2^3^2"), "512");
     assert.equal(shown("7%4"), "3");
+    assert.equal(shown("10%4"), "2");
+    assert.equal(shown("2+10%4*3"), "8");
+});
+
+test("spaces are allowed anywhere, as the launcher passes what was typed", () => {
+    assert.equal(shown("12 * 3"), "36");
+    assert.equal(shown(" 2 + 2 "), "4");
+    assert.equal(shown("( 1 + 2 ) ^ 2"), "9");
+});
+
+test("a plus sign in front of a number and a number starting with its point", () => {
+    assert.equal(shown("+5"), "5");
+    assert.equal(shown("2*+3"), "6");
+    assert.equal(shown("-+2"), "-2");
+    assert.equal(shown(".5*4"), "2");
+    assert.equal(shown("1.5+.5"), "2");
 });
 
 test("text that is not a finite expression gives no answer", () => {
