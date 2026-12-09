@@ -20,10 +20,11 @@
 
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
-use rustix::fs::{Mode, OFlags};
+use rustix::fs::{FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
 
 use serde::{Deserialize, Serialize};
@@ -108,6 +109,8 @@ pub struct Store {
     index: Index,
     /// MAX_BYTES; less only in a test.
     max_bytes: u64,
+    /// The folder, locked (flock) for as long as this store is open.
+    _lock: OwnedFd,
 }
 
 /// `$XDG_STATE_HOME/skua/clipboard`, or `~/.local/state/skua/clipboard`.
@@ -123,8 +126,19 @@ pub fn default_dir() -> Option<PathBuf> {
 }
 
 impl Store {
-    /// Opens the history in `dir`, creating it if needed.
+    /// Opens the history in `dir` without saying when it must wait (tests).
+    #[cfg(test)]
     pub fn open(dir: PathBuf) -> io::Result<Store> {
+        Store::open_or_wait(dir, || {})
+    }
+
+    /// Opens the history in `dir`, creating it if needed. When another job has
+    /// the history open, calls `busy` and waits for that job to end. Two jobs
+    /// over one folder would each keep their own index: one would go on saving
+    /// copies while the other was paused, and write cleared entries back. Skua
+    /// run twice (`quickshell -c skua` while the bar is up) starts a second
+    /// job.
+    pub fn open_or_wait(dir: PathBuf, busy: impl FnOnce()) -> io::Result<Store> {
         if let Some(parent) = dir.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -145,7 +159,14 @@ impl Store {
         // A folder made by something else may be open to others. Only its
         // owner can change that, so another user's folder is refused here.
         rustix::fs::fchmod(&folder, Mode::from_raw_mode(0o700))?;
-        drop(folder);
+        match rustix::fs::flock(&folder, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => {}
+            Err(Errno::WOULDBLOCK) => {
+                busy();
+                rustix::fs::flock(&folder, FlockOperation::LockExclusive)?;
+            }
+            Err(err) => return Err(err.into()),
+        }
 
         let path = dir.join(INDEX);
         let mut index: Index = match fs::read(&path) {
@@ -171,6 +192,7 @@ impl Store {
             dir,
             index: Index::default(),
             max_bytes: MAX_BYTES,
+            _lock: folder,
         };
         let before = index.entries.len();
         index.entries.retain(|entry| {
@@ -584,6 +606,28 @@ mod tests {
     }
 
     #[test]
+    fn a_second_job_waits_until_the_first_closes_the_history() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().unwrap();
+        let first = open(dir.path());
+        let folder = first.dir.clone();
+        let (busy_tx, busy) = mpsc::channel();
+        let (opened_tx, opened) = mpsc::channel();
+        let second = std::thread::spawn(move || {
+            let store = Store::open_or_wait(folder, move || busy_tx.send(()).unwrap()).unwrap();
+            opened_tx.send(()).unwrap();
+            drop(store);
+        });
+        busy.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(opened.recv_timeout(Duration::from_millis(300)).is_err());
+        drop(first);
+        opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        second.join().unwrap();
+    }
+
+    #[test]
     fn folder_and_files_are_private() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("skua/clipboard");
@@ -639,6 +683,8 @@ mod tests {
         let mut store = open(dir.path());
         store.add(Kind::Text, "text/plain", b"one", 10).unwrap();
         let folder = store.dir.clone();
+        // One store at a time: a second one would wait for this one.
+        drop(store);
         fs::write(folder.join("index.json"), b"{not json").unwrap();
         assert!(Store::open(folder.clone()).is_err());
         assert!(folder.join("1.txt").exists());

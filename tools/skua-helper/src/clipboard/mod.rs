@@ -172,7 +172,13 @@ pub fn run() -> ExitCode {
         protocol::error("neither XDG_STATE_HOME nor HOME is set");
         return ExitCode::FAILURE;
     };
-    let store = match Store::open(dir) {
+    let busy = || {
+        protocol::error(
+            "another clipboard job has the history open (is Skua running twice?); \
+             waiting for it to end",
+        )
+    };
+    let store = match Store::open_or_wait(dir, busy) {
         Ok(store) => store,
         Err(err) => {
             protocol::error(format!("cannot open the clipboard history: {err}"));
