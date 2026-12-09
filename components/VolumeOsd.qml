@@ -18,8 +18,10 @@ PanelWindow {
     property bool armed: false
     property bool shown: false
     property string screenName: ""
-    readonly property bool onFullscreen: osd.screenName !== "" && Compositor.isOutputFullscreen(osd.screenName)
-    readonly property bool docked: Theme.isFramed && !osd.onFullscreen
+    // Under a fullscreen window the frame is out of sight, except in niri's
+    // overview, which shows the bar: dock to it there too.
+    readonly property bool covered: osd.screenName !== "" && Compositor.isOutputCovered(osd.screenName)
+    readonly property bool docked: Theme.isFramed && !osd.covered
 
     function syncDock() {
         Popups.reportOsdDock("volume", osd.screenName, osd.visible && osd.docked, surface.activeCutSpan);

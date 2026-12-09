@@ -13,7 +13,8 @@ import "../singletons/looks.js" as LooksLib
 // In the Frame look the card is attached to the frame's top lip: it grows out of
 // it and, after closing, retracts into it (the window stays mapped for that
 // moment, without keyboard or pointer). Over a fullscreen window the frame is
-// hidden under that window, so there the card floats as in the Pills look.
+// hidden under that window, so there the card floats as in the Pills look;
+// not in niri's overview, which shows the frame over that window.
 //
 // Keys: type to search · Up/Down, Tab/Shift+Tab, Ctrl+N/Ctrl+P move ·
 // Enter opens · Esc clears the search, then closes.
@@ -43,7 +44,14 @@ PanelWindow {
     // Mapped: while the launcher is open, and in the Frame look for the moment
     // its card takes to retract afterwards.
     property bool shown: false
-    readonly property bool attached: Theme.isFramed && !Compositor.isOutputFullscreen(Launcher.screenName)
+    readonly property bool attached: Theme.isFramed && !Compositor.isOutputCovered(Launcher.screenName)
+    // niri's overview closing onto a fullscreen window while the card retracts
+    // into the lip: the rest of the retract would show as a floating card of
+    // full height over that window, so the card goes at once.
+    onAttachedChanged: {
+        if (!Launcher.open)
+            win.shown = false;
+    }
 
     screen: Popups.screenNamed(Launcher.screenName)
     visible: win.shown

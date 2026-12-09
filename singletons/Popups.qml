@@ -92,26 +92,31 @@ Singleton {
         return first;
     }
 
+    // Opens `name` on `screenName`, or closes it when it is open there already.
+    // Returns "" when it did so, else why it did nothing (an IPC call reports
+    // that).
     function toggle(name, screenName) {
         if (root.open === name && root.screenName === screenName) {
             root.open = "";
-            return;
+            return "";
         }
         // The media card only shows while there is a player. Asked for without
         // one (over IPC; the pill is hidden then), "media" would be open with
         // nothing to see, and the card would appear by itself whenever a player
         // started.
         if (name === "media" && root.pickPlayer(Mpris.players.values || []) === null)
-            return;
+            return "no media player is running";
         // The same under a fullscreen window (a keybind still works there):
         // the bar and its popups are hidden beneath it, so the popup would be
-        // open unseen and show up when the window left fullscreen.
-        if (Compositor.isOutputFullscreen(screenName))
-            return;
+        // open unseen and show up when the window left fullscreen. Not in
+        // niri's overview, which shows the bar over that window.
+        if (Compositor.isOutputCovered(screenName))
+            return "a fullscreen window covers " + screenName;
         if (Launcher.open)
             Launcher.close();
         root.screenName = screenName;
         root.open = name;
+        return "";
     }
 
     function close() {
@@ -130,8 +135,16 @@ Singleton {
 
     Connections {
         target: Compositor
+        // The signal's own value, not Compositor.isOutputCovered(): that reads
+        // fullscreenOutputs, which may not have caught up yet here.
         function onFullscreenChanged(output, isFullscreen) {
-            if (isFullscreen && root.open !== "" && root.screenName === output)
+            if (isFullscreen && !Compositor.overviewOpen && root.open !== "" && root.screenName === output)
+                root.close();
+        }
+        // A popup opened in niri's overview over a fullscreen window would be
+        // hidden beneath it once the overview closes.
+        function onOverviewOpenChanged() {
+            if (root.open !== "" && Compositor.isOutputCovered(root.screenName))
                 root.close();
         }
         // A window that opens under an open popup would get no keys: a Frame
