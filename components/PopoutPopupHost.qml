@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../singletons"
+import "../singletons/follow.js" as Follow
 
 // Floating PopupWindow wrapper used by the Pills look. Provides the
 // click-outside backstop, exact pill-anchored positioning, and smooth 0.97->1.0
@@ -22,8 +23,14 @@ PopupWindow {
     property real savedX: 0
 
     readonly property bool hasAnchor: pop.anchorItem !== null && pop.anchorItem.visible
-    readonly property point anchorPos: (pop.open && pop.hasAnchor)
-        ? pop.anchorItem.mapToItem(null, 0, 0) : Qt.point(0, 0)
+    // Follows the pill while the card is open (follow.js): a neighbour that
+    // changes width moves it.
+    readonly property point anchorPos: {
+        if (!pop.open || !pop.hasAnchor)
+            return Qt.point(0, 0);
+        Follow.chain(pop.anchorItem);
+        return pop.anchorItem.mapToItem(null, 0, 0);
+    }
 
     readonly property real computedX: {
         const w = slot.children.length > 0 ? slot.children[0].implicitWidth : 320;
@@ -93,10 +100,15 @@ PopupWindow {
         onClicked: Popups.close()
     }
 
+    // As tall as its content, but never past the bottom of the screen: a long
+    // list (quick settings after "Show N more") scrolls inside the card, so
+    // what is below it can still be reached.
+    readonly property real contentHeight: slot.children.length > 0 ? slot.children[0].implicitHeight : 120
+
     Rectangle {
         id: card
         width: slot.children.length > 0 ? slot.children[0].implicitWidth : 320
-        height: slot.children.length > 0 ? slot.children[0].implicitHeight : 120
+        height: Math.min(pop.contentHeight, pop.height - card.y - Theme.barMarginTop)
         x: pop.open ? pop.computedX : pop.savedX
         y: Theme.barHeight + 4
         radius: Theme.radiusCard
@@ -123,9 +135,20 @@ PopupWindow {
             }
         }
 
-        Item {
-            id: slot
+        Flickable {
+            id: scroll
             anchors.fill: parent
+            clip: true
+            interactive: contentHeight > height
+            contentWidth: width
+            contentHeight: pop.contentHeight
+            boundsBehavior: Flickable.StopAtBounds
+
+            Item {
+                id: slot
+                width: scroll.width
+                height: pop.contentHeight
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import "../singletons"
 import "../singletons/looks.js" as LooksLib
+import "../singletons/follow.js" as Follow
 import "views"
 
 // Frame host: four invisible edge exclusion strips plus one fullscreen
@@ -609,9 +610,12 @@ Scope {
             readonly property Item anchorPill: root.barContent
                 ? root.barContent.anchorForPopup(root.displayKind) : null
 
+            // Follows the pill while the drawer is open (follow.js): a
+            // neighbour that changes width moves it, and the drawer with it.
             readonly property real anchorCenterX: {
                 if (!root.drawerVis || !frameScope.anchorPill || !frameScope.anchorPill.visible)
                     return frameScope.winW * 0.5;
+                Follow.chain(frameScope.anchorPill);
                 const p = frameScope.anchorPill.mapToItem(frameScope, frameScope.anchorPill.width * 0.5, 0);
                 return p.x;
             }
