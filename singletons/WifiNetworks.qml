@@ -35,6 +35,11 @@ Singleton {
 
     // The password question on screen: { network, screenName, retry }, or null.
     property var pending: null
+    // The network this card last asked to join, until that attempt connects or
+    // fails. Only its failure may ask for a password: NetworkManager also
+    // joins saved networks by itself (after a resume, back in range), and the
+    // prompt takes the keyboard from whatever the user is doing.
+    property var attempt: null
     // Network name → why its last connection failed, for a few seconds.
     property var failures: ({})
     property string lastScreen: ""
@@ -68,6 +73,7 @@ Singleton {
         } else if (root.needsPassword(n)) {
             root.pending = { network: n, screenName: screenName, retry: false };
         } else {
+            root.attempt = n;
             n.connect();
         }
     }
@@ -75,8 +81,10 @@ Singleton {
     function submit(psk) {
         const p = root.pending;
         root.pending = null;
-        if (p && p.network)
+        if (p && p.network) {
+            root.attempt = p.network;
             p.network.connectWithPsk(psk);
+        }
     }
 
     function cancel() {
@@ -112,6 +120,10 @@ Singleton {
         next[n.name] = text;
         root.failures = next;
         failureTimer.restart();
+        // A failure the card did not start is only shown on the network's row.
+        if (root.attempt !== n)
+            return;
+        root.attempt = null;
         if (askAgain)
             root.pending = {
                 network: n,
@@ -135,6 +147,11 @@ Singleton {
 
             function onConnectionFailed(reason) {
                 root.failed(modelData, reason);
+            }
+
+            function onConnectedChanged() {
+                if (modelData.connected && root.attempt === modelData)
+                    root.attempt = null;
             }
         }
     }
