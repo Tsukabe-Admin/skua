@@ -211,6 +211,25 @@ Singleton {
     property string outputPath: ""
     property string stderrTail: ""
 
+    // The size to render at, "WIDTHxHEIGHT" in device pixels, of the screen with
+    // the most of them. Qt gives a screen's size in logical pixels, and a GIF that
+    // size is stretched by the output's scale (2 on a 4K screen at scale 2),
+    // which blurs the glyphs. Width and height come from one screen: the widest
+    // of one and the tallest of another (a landscape and a portrait monitor) is
+    // the shape of neither. Should Qt report a fractional scale rounded up, the
+    // GIF is a little larger than the screen, and awww shrinking it stays sharp.
+    function screenPixels(screens) {
+        let best = null;
+        for (const s of screens) {
+            const ratio = s.devicePixelRatio > 0 ? s.devicePixelRatio : 1;
+            const width = Math.round(s.width * ratio);
+            const height = Math.round(s.height * ratio);
+            if (width > 0 && height > 0 && (!best || width * height > best.width * best.height))
+                best = { width: width, height: height };
+        }
+        return best ? best.width + "x" + best.height : "3440x1440";
+    }
+
     function render() {
         if (root.rendering)
             return;
@@ -218,19 +237,8 @@ Singleton {
         const name = w.look + "-" + (w.palette === "custom" ? "custom-" + w.custom.slice(1).toLowerCase() : w.palette) + ".gif";
         root.outputPath = Wallpaper.settings.folder + "/ascii/" + name;
 
-        let width = 0;
-        let height = 0;
-        for (const s of Quickshell.screens) {
-            width = Math.max(width, s.width);
-            height = Math.max(height, s.height);
-        }
-        if (width <= 0 || height <= 0) {
-            width = 3440;
-            height = 1440;
-        }
-
         let command = [BarConfig.scriptsDir + "/ascii-render.sh", "wallpaper", w.look,
-            "--out", root.outputPath, "--screen", Math.round(width) + "x" + Math.round(height),
+            "--out", root.outputPath, "--screen", root.screenPixels(Quickshell.screens),
             "--palette", w.palette, "--speed", w.speed, "--size", w.size, "--brightness", String(w.brightness)];
         if (w.palette === "custom")
             command = command.concat(["--color", w.custom]);
