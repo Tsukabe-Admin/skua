@@ -27,8 +27,10 @@ Item {
     // Theme.card as "#rrggbb", for the edge-colour swatch.
     readonly property string cardHex: {
         const c = Theme.card;
-        const byte = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
-        return "#" + byte(c.r) + byte(c.g) + byte(c.b);
+        // Not `byte`: Qt 6.8's QML parser keeps it as a reserved word, and
+        // the whole bar then fails to load.
+        const toByte = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+        return "#" + toByte(c.r) + toByte(c.g) + toByte(c.b);
     }
 
     // The grid's contents: filtered by the search box and the favourites chip,
