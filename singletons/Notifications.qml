@@ -73,13 +73,17 @@ Singleton {
 
     function arrived(n) {
         n.tracked = true;
-        const at = {};
-        for (const t of server.trackedNotifications.values) {
-            if (root.arrivedAt[t.id])
-                at[t.id] = root.arrivedAt[t.id];
+        // A hot reload hands every kept notification over again, one by one,
+        // through this same handler, marked lastGeneration. Such a one is not
+        // new: it keeps its arrival time and is not shown as a toast again.
+        // (Times leave on close, and ids are never reused while Quickshell
+        // runs.)
+        const again = n.lastGeneration;
+        if (root.arrivedAt[n.id] === undefined) {
+            const at = Object.assign({}, root.arrivedAt);
+            at[n.id] = Date.now();
+            times.json = JSON.stringify(at);
         }
-        at[n.id] = Date.now();
-        times.json = JSON.stringify(at);
         root.now = Date.now();
         // Keep 50: the oldest go first. The new one joins the list only after
         // this handler, so 49 of the others stay.
@@ -96,7 +100,8 @@ Singleton {
         const keep = root.picturesKept - (root.carriesPicture(n) ? 1 : 0);
         for (let i = 0; i < pictures.length - keep; i++)
             pictures[i].expire();
-        root.show(n);
+        if (!again)
+            root.show(n);
     }
 
     readonly property int picturesKept: 8
@@ -232,6 +237,11 @@ Singleton {
             function onClosed() {
                 if (root.toasts.includes(modelData))
                     root.toasts = root.toasts.filter((t) => t !== modelData);
+                if (root.arrivedAt[modelData.id] !== undefined) {
+                    const at = Object.assign({}, root.arrivedAt);
+                    delete at[modelData.id];
+                    times.json = JSON.stringify(at);
+                }
             }
         }
     }
