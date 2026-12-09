@@ -115,10 +115,15 @@ Item {
                     font.pixelSize: 26
                 }
 
+                // Decoded at twice the box's size, not whole: a player's cover
+                // can be 3000 px square (about 36 MB in memory), and this view
+                // exists on every screen even while its popup is closed.
                 Image {
                     id: artImg
                     anchors.fill: parent
                     source: view.player ? view.artSource(view.player.trackArtUrl) : ""
+                    sourceSize.width: 128
+                    sourceSize.height: 128
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     visible: status === Image.Ready
