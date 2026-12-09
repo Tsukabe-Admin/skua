@@ -84,9 +84,27 @@ Singleton {
         // Keep 50: the oldest go first. The new one joins the list only after
         // this handler, so 49 of the others stay.
         const all = server.trackedNotifications.values;
-        for (let i = 0; i < all.length - 49; i++)
+        const old = Math.max(0, all.length - 49);
+        for (let i = 0; i < old; i++)
             all[i].expire();
+        // A picture an app sends as data, not as a file, stays in memory at
+        // full size for as long as its notification is kept (Quickshell 0.3.2
+        // keeps the pixels, and decodes them whole even for a 64 px card): a
+        // 4K screenshot is about 50 MB. So only the newest few notifications
+        // with such a picture are kept; older ones close, text and all.
+        const pictures = all.slice(old).filter(root.carriesPicture);
+        const keep = root.picturesKept - (root.carriesPicture(n) ? 1 : 0);
+        for (let i = 0; i < pictures.length - keep; i++)
+            pictures[i].expire();
         root.show(n);
+    }
+
+    readonly property int picturesKept: 8
+
+    // Quickshell names a picture sent as data (the image-data hint)
+    // "image://qsimage/<id>"; a file or an icon has another name.
+    function carriesPicture(n) {
+        return String(n.image || "").startsWith("image://qsimage/");
     }
 
     // As a toast, unless Do Not Disturb is on and it is not critical. An app
