@@ -47,6 +47,15 @@ test("an unknown theme id paints the first theme instead of nothing", () => {
     assert.equal(lib.pickPreset([], "nord"), null);
 });
 
+test("a theme list that is not a list, or has a hole in it, still picks a theme or none", () => {
+    // A hand-edited presets.json that holds an object, or nothing.
+    assert.equal(lib.pickPreset(null, "nord"), null);
+    assert.equal(lib.pickPreset({ nord: presets[0] }, "nord"), null);
+    assert.equal(lib.pickPreset("nord", "nord"), null);
+    // A null entry is passed over, not read.
+    assert.equal(lib.pickPreset([null, presets[1]], presets[1].id), presets[1]);
+});
+
 test("a theme with a missing or malformed colour is refused", () => {
     const broken = Object.assign({}, presets[0]);
     delete broken.tertiary;

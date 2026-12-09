@@ -95,3 +95,17 @@ test("the picker opens at the folder in use, else its nearest parent, else home"
     // "/" itself can be the folder in use, and is then tried first.
     assert.deepEqual(startCandidates("/", HOME), ["/", "/home/u"]);
 });
+
+test("a file:// address is one whatever the case of its scheme and host", () => {
+    assert.equal(resolve("FILE:///srv/art", HERE, HOME), "/srv/art");
+    assert.equal(resolve("File://LOCALHOST/srv/art", HERE, HOME), "/srv/art");
+});
+
+test("an empty name in a listing is never shown", () => {
+    assert.deepEqual(visibleFolders(["", "b", "a"]), ["a", "b"]);
+});
+
+test("a home that is unset or not an absolute path is never tried", () => {
+    for (const home of [undefined, null, "", "u", "~"])
+        assert.deepEqual(startCandidates("/srv/art", home), ["/srv/art", "/srv", "/"], String(home));
+});

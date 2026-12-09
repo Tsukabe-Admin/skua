@@ -11,6 +11,7 @@ const W = new Function(`${source}
 return { fromOpenMeteo, fromWttr, locate, meteoUrl, wttrUrl, mock, round };`)();
 
 // The icons, as code points: a glyph damaged in weather.js shows up here.
+const SUN = "\u{F0599}";
 const PARTLY = "\u{F0595}";
 const CLOUDY = "\u{F0590}";
 const RAIN = "\u{F0597}";
@@ -138,6 +139,37 @@ test("a condition code the tables do not know falls back as before", () => {
     const days = W.fromWttr(known).forecast;
     assert.deepEqual([days[1].icon, days[1].desc], [RAIN, "Rain"]);
     assert.deepEqual([days[2].icon, days[2].desc], [RAIN, "Rain"]);
+});
+
+test("a reply missing a field the bar can do without still gives weather", () => {
+    // Open-Meteo: no feels-like means the temperature; a day without its
+    // max or min takes the current temperature (6°); no current condition
+    // code means clear (code 0), not the unknown-code look.
+    const meteo = clone(METEO);
+    delete meteo.current.apparent_temperature;
+    delete meteo.current.weather_code;
+    meteo.daily.temperature_2m_max = [8.1];
+    meteo.daily.temperature_2m_min = null;
+    const om = W.fromOpenMeteo(meteo);
+    assert.deepEqual([om.feelsLike, om.feelsC, om.icon, om.desc], ["6°C", 6, SUN, "Clear sky"]);
+    assert.deepEqual(om.forecast.map((d) => [d.max, d.min]),
+        [["8°", "6°"], ["6°", "6°"], ["6°", "6°"], ["6°", "6°"], ["6°", "6°"]]);
+    meteo.current.apparent_temperature = null;
+    assert.equal(W.fromOpenMeteo(meteo).feelsLike, "6°C");
+
+    // wttr.in the same, with code "113" (clear) for no current code, and a
+    // day without a date dated "", never "undefined".
+    const wttr = clone(WTTR);
+    wttr.current_condition[0].temp_C = "12";
+    delete wttr.current_condition[0].FeelsLikeC;
+    delete wttr.current_condition[0].weatherCode;
+    delete wttr.weather[0].date;
+    delete wttr.weather[0].maxtempC;
+    wttr.weather[1].mintempC = null;
+    const wt = W.fromWttr(wttr);
+    assert.deepEqual([wt.feelsLike, wt.feelsC, wt.icon, wt.desc], ["12°C", 12, SUN, "Moderate rain"]);
+    assert.deepEqual(wt.forecast.map((d) => [d.date, d.max, d.min]),
+        [["", "12°", "11°"], ["2026-11-18", "14°", "12°"], ["2026-11-19", "12°", "9°"]]);
 });
 
 test("halves round to the even number, as the old python3 helper did", () => {

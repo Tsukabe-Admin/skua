@@ -36,3 +36,18 @@ test("<br> becomes a line break", () => {
 test("a numeric entity outside Unicode is left as written", () => {
     assert.equal(plain("&#99999999;"), "&#99999999;");
 });
+
+test("&quot; and &apos; are decoded like the other entities", () => {
+    // Apps that escape markup escape a quote too: "&quot;" must not reach the card.
+    assert.equal(plain("Say &quot;hi&quot; &amp; it&apos;s done"), "Say \"hi\" & it's done");
+});
+
+test("&#0; is left as written, never a NUL character", () => {
+    assert.equal(plain("a&#0;b&#x0;c"), "a&#0;b&#x0;c");
+});
+
+test("no body at all is no text, not \"null\" or \"undefined\"", () => {
+    assert.equal(plain(null), "");
+    assert.equal(plain(undefined), "");
+    assert.equal(plain(""), "");
+});
