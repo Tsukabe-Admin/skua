@@ -59,12 +59,16 @@ Singleton {
 
     // Every image in settings.folder: { path, name, mtime }.
     property var files: []
-    // What the page shows when putting the image up or recolouring failed. One
-    // slot each: an "All screens" pick does both, and with a single slot whichever
-    // finished last (usually a success) wiped the other one's message.
+    // What the page shows when saving the settings, putting the image up or
+    // recolouring failed. One slot each: an "All screens" pick does the last two,
+    // and with a single slot whichever finished last (usually a success) wiped
+    // the other one's message. A failed save comes first: the change on screen is
+    // gone at the next start.
+    property string settingsError: ""
     property string wallpaperError: ""
     property string themeError: ""
-    readonly property string lastError: root.wallpaperError !== "" ? root.wallpaperError : root.themeError
+    readonly property string lastError: root.settingsError !== "" ? root.settingsError
+        : root.wallpaperError !== "" ? root.wallpaperError : root.themeError
 
     readonly property var screens: {
         const out = [];
@@ -79,14 +83,24 @@ Singleton {
         id: file
         path: BarConfig.wallpaperStatePath
         blockWrites: true
+        // Quiet about reads: a missing wallpaper.json is the normal first start.
         printErrors: false
 
+        // Text that is not a JSON object (a stray comma after a hand edit, say)
+        // is not the same as no file at all: the defaults are used, and the text
+        // is kept in wallpaper.json.bad, because the next change on the page
+        // writes wallpaper.json again.
         onLoaded: {
+            const text = file.text();
+            let raw = null;
             try {
-                root.settings = root.normalize(JSON.parse(file.text()));
+                raw = JSON.parse(text);
             } catch (e) {
-                root.settings = root.normalize(null);
+                raw = null;
             }
+            if (!(raw && typeof raw === "object" && !Array.isArray(raw)) && text.trim() !== "")
+                rejected.setText(text);
+            root.settings = root.normalize(raw);
             root.restoreOnce();
             root.rescan();
         }
@@ -96,6 +110,27 @@ Singleton {
             root.restoreOnce();
             root.rescan();
         }
+
+        onSaved: root.settingsError = ""
+        onSaveFailed: (error) => {
+            root.settingsError = "Couldn't save the wallpaper settings (" + FileViewError.toString(error) + ")";
+            console.warn("skua: could not save " + BarConfig.wallpaperStatePath + ": " + FileViewError.toString(error));
+        }
+    }
+
+    // Where the text of an unreadable wallpaper.json is kept. Only file.onLoaded
+    // writes it, so these two handlers carry the message: it says the text was
+    // kept only once it has been.
+    FileView {
+        id: rejected
+        path: BarConfig.wallpaperStatePath + ".bad"
+        preload: false
+        printErrors: false
+        onSaved: console.warn("skua: " + BarConfig.wallpaperStatePath + " does not hold a JSON object, so the"
+            + " default wallpaper settings are used. Your text was kept in " + BarConfig.wallpaperStatePath + ".bad")
+        onSaveFailed: (error) => console.warn("skua: " + BarConfig.wallpaperStatePath + " does not hold a JSON"
+            + " object, so the default wallpaper settings are used. A copy could not be written to "
+            + BarConfig.wallpaperStatePath + ".bad: " + FileViewError.toString(error))
     }
 
     function save() {
