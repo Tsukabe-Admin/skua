@@ -52,6 +52,16 @@ Singleton {
         paletteFile.reload();
     }
 
+    // The same at start, for a palette written by anything else: matugen run
+    // by another wallpaper tool (README, "Using your own matugen setup") only
+    // writes the file, and on a fresh install its folder is missing while the
+    // watcher is built, so the bar never saw it. The folder is made first.
+    Process {
+        running: true
+        command: ["mkdir", "-p", BarConfig.stateDir]
+        onExited: root.reloadPalette()
+    }
+
     // ── Base colors (from the palette; animated so a wallpaper change fades) ──
     property color card: root.pick("card", "#050F16")
     property color t1: root.pick("ink", "#EDEDED")      // ink
