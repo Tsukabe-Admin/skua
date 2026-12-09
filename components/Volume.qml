@@ -26,8 +26,13 @@ BarItem {
             root.sink.audio.muted = !root.sink.audio.muted;
     }
     onRightClicked: Quickshell.execDetached(["pavucontrol"])
+    // The wheel stops at 100%, but a volume already above it (set in
+    // pavucontrol) is not cut back to 100% by a step up: it stays where it is,
+    // and a step down goes down from there.
     onScrolled: (delta) => {
-        if (root.sink && root.sink.audio)
-            root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + 0.02 * delta));
+        if (root.sink && root.sink.audio) {
+            const vol = root.sink.audio.volume;
+            root.sink.audio.volume = Math.max(0, Math.min(Math.max(1, vol), vol + 0.02 * delta));
+        }
     }
 }
