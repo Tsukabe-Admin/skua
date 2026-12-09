@@ -23,7 +23,10 @@
 //!       "applied"   its ramps are set to the temperature
 //!       "refused"   the compositor will not let this job set them: another
 //!                   program holds that screen's gamma (another night light),
-//!                   or the screen has none
+//!                   or the screen has none. The job asks again, a second
+//!                   later and then less and less often but at least every
+//!                   half a minute, so the screen warms once the other
+//!                   program has quit
 //!       "waiting"   not set yet: no temperature yet, or the compositor has not
 //!                   said yet how long that screen's ramps are
 //! {"event":"error","message":"..."}   something failed; the job goes on
@@ -38,6 +41,7 @@ use std::fs::File;
 use std::io::{Seek, Write};
 use std::os::fd::AsFd;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
 use calloop::channel::{self, Channel};
 use calloop::EventLoop;
@@ -59,6 +63,11 @@ use crate::protocol::{self, emit};
 /// The temperatures the bar may ask for, in kelvin.
 const COLDEST: i32 = 10000;
 const WARMEST: i32 = 1000;
+
+/// How long a refused screen waits before its gamma control is asked for
+/// again the first time, and the longest it ever waits.
+const FIRST_RETRY: Duration = Duration::from_secs(1);
+const LONGEST_RETRY: Duration = Duration::from_secs(30);
 
 /// Where a screen's ramps are; see the state line above.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,11 +94,18 @@ struct Screen {
     output: WlOutput,
     /// "DP-1", from wl_output version 4.
     name: Option<String>,
-    /// None once the compositor has refused it.
+    /// None after a refusal, until it is asked for again.
     control: Option<ZwlrGammaControlV1>,
     /// Entries per ramp; 0 until the compositor says.
     size: u32,
     status: Status,
+    /// Refusals so far. Each one makes the next wait longer, and a success
+    /// does not undo that: a screen whose ramps the compositor takes and
+    /// then fails to set every time does not flicker between "applied" and
+    /// "refused" every second.
+    refusals: u32,
+    /// When a refused screen asks for its gamma control again.
+    retry_at: Option<Instant>,
 }
 
 impl Screen {
@@ -125,6 +141,16 @@ fn ramp_file(table: &[u16]) -> std::io::Result<File> {
     Ok(file)
 }
 
+/// How long a screen waits before its gamma control is asked for again, after
+/// its `refusals`-th refusal: a second, then twice as long each time, up to
+/// half a minute. The other program quits whenever it does, so asking never
+/// stops; a screen with no gamma at all then costs one request every half a
+/// minute.
+fn retry_delay(refusals: u32) -> Duration {
+    let doublings = refusals.saturating_sub(1).min(5);
+    (FIRST_RETRY * (1 << doublings)).min(LONGEST_RETRY)
+}
+
 struct NightLight {
     manager: ZwlrGammaControlManagerV1,
     screens: Vec<Screen>,
@@ -132,6 +158,8 @@ struct NightLight {
     temperature: Option<i32>,
     /// Something the state line shows has changed since it was last written.
     changed: bool,
+    /// stdin has closed: the bar is done with the job.
+    done: bool,
 }
 
 impl NightLight {
@@ -158,6 +186,8 @@ impl NightLight {
             control: Some(control),
             size: 0,
             status: Status::Waiting,
+            refusals: 0,
+            retry_at: None,
         });
         // No line yet: the compositor answers at once with the screen's name
         // and ramp size (or a refusal), and that answer gives the line, so a
@@ -189,6 +219,31 @@ impl NightLight {
             screen.set(kelvin);
         }
         self.changed = true;
+    }
+
+    /// Asks again for the gamma control of every refused screen whose wait is
+    /// over. The compositor answers as for a new screen: with the ramp size,
+    /// or with another refusal and so a longer wait. The screen stays
+    /// "refused" until then rather than turning "waiting" for a moment.
+    fn retry_refused(&mut self, now: Instant, qh: &QueueHandle<Self>) {
+        for screen in &mut self.screens {
+            if screen.retry_at.is_some_and(|at| at <= now) {
+                screen.retry_at = None;
+                screen.control = Some(self.manager.get_gamma_control(
+                    &screen.output,
+                    qh,
+                    screen.global,
+                ));
+            }
+        }
+    }
+
+    /// When the next refused screen asks again; None when none is waiting to.
+    fn next_retry(&self) -> Option<Instant> {
+        self.screens
+            .iter()
+            .filter_map(|screen| screen.retry_at)
+            .min()
     }
 
     /// Writes the state line if anything in it has changed. Runs after each
@@ -286,6 +341,9 @@ impl Dispatch<ZwlrGammaControlV1, u32> for NightLight {
         match event {
             zwlr_gamma_control_v1::Event::GammaSize { size } if size > 0 => {
                 screen.size = size;
+                // A screen asked for again after a refusal: "waiting" until
+                // there is a temperature to set.
+                screen.status = Status::Waiting;
                 if let Some(kelvin) = temperature {
                     screen.set(kelvin);
                 }
@@ -293,10 +351,18 @@ impl Dispatch<ZwlrGammaControlV1, u32> for NightLight {
             // Refused: another program holds this screen's gamma, the screen
             // has none, or setting it failed. A size of 0 leaves no ramp to
             // set, which comes to the same. The protocol wants it destroyed.
+            // The other program may quit, so it is asked for again later.
             zwlr_gamma_control_v1::Event::GammaSize { .. }
             | zwlr_gamma_control_v1::Event::Failed => {
                 control.destroy();
                 screen.control = None;
+                screen.size = 0;
+                screen.refusals = screen.refusals.saturating_add(1);
+                screen.retry_at = Some(Instant::now() + retry_delay(screen.refusals));
+                // Asked again and refused again: the line stays as it is.
+                if screen.status == Status::Refused {
+                    return;
+                }
                 screen.status = Status::Refused;
             }
             _ => return,
@@ -333,6 +399,7 @@ pub fn run() -> ExitCode {
         screens: Vec::new(),
         temperature: None,
         changed: true,
+        done: false,
     };
     for global in globals.contents().clone_list() {
         if global.interface == WlOutput::interface().name {
@@ -356,13 +423,15 @@ pub fn run() -> ExitCode {
 }
 
 /// Waits for the compositor's events and the bar's commands until stdin
-/// closes (Ok) or the compositor goes (Err).
+/// closes (Ok) or the compositor goes (Err), and asks again for refused
+/// screens' gamma controls when their wait is over.
 fn run_loop(
     connection: Connection,
     queue: wayland_client::EventQueue<NightLight>,
     mut state: NightLight,
 ) -> Result<(), calloop::Error> {
     let mut event_loop: EventLoop<NightLight> = EventLoop::try_new()?;
+    let qh = queue.handle();
     WaylandSource::new(connection, queue)
         .insert(event_loop.handle())
         .map_err(|err| err.error)?;
@@ -375,7 +444,6 @@ fn run_loop(
             let _ = sender.send(command);
         });
     });
-    let stop = event_loop.get_signal();
     event_loop
         .handle()
         .insert_source(
@@ -387,12 +455,24 @@ fn run_loop(
                         protocol::error(format!("unknown command: {}", protocol::shape(&command)))
                     }
                 },
-                channel::Event::Closed => stop.stop(),
+                channel::Event::Closed => state.done = true,
             },
         )
         .map_err(|err| err.error)?;
 
-    event_loop.run(None, &mut state, NightLight::report)
+    // What EventLoop::run does, except that the wait for the next event ends
+    // when a refused screen is due to ask again. With none refused it sleeps
+    // until the compositor or the bar says something. The requests made here
+    // go out when the loop next flushes, before it sleeps.
+    while !state.done {
+        let timeout = state
+            .next_retry()
+            .map(|at| at.saturating_duration_since(Instant::now()));
+        event_loop.dispatch(timeout, &mut state)?;
+        state.retry_refused(Instant::now(), &qh);
+        state.report();
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -409,6 +489,15 @@ mod tests {
         assert_eq!(temperature_of(&json!({"temperature": -5})), Some(1000));
         assert_eq!(temperature_of(&json!({"temperature": 10001})), Some(10000));
         assert_eq!(temperature_of(&json!({"temperature": 1e300})), Some(10000));
+    }
+
+    #[test]
+    fn a_refused_screen_asks_again_less_and_less_often() {
+        let waits: Vec<u64> = (1..=8)
+            .map(|refusals| retry_delay(refusals).as_secs())
+            .collect();
+        assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30, 30]);
+        assert_eq!(retry_delay(u32::MAX), LONGEST_RETRY);
     }
 
     #[test]
