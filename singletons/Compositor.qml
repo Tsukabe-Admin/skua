@@ -77,7 +77,10 @@ Singleton {
         }
     }
 
+    // The window gets the keyboard, which an open popup would keep (a Frame
+    // drawer holds it exclusively): the popup closes. New windows: Popups.
     function focusWindow(id) {
+        Popups.close();
         if (root.isHyprland) {
             if (root.hy)
                 root.hy.focusWindow(id);

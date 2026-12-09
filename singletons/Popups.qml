@@ -125,10 +125,30 @@ Singleton {
         }
     }
 
+    // The windows the compositor last listed, by id.
+    property var windowIds: ({})
+
     Connections {
         target: Compositor
         function onFullscreenChanged(output, isFullscreen) {
             if (isFullscreen && root.open !== "" && root.screenName === output)
+                root.close();
+        }
+        // A window that opens under an open popup would get no keys: a Frame
+        // drawer keeps the keyboard (Exclusive) and the whole screen's input,
+        // so even the first click on the window would only close the drawer.
+        // So a new window closes the popup, whatever opened it: a pill, a
+        // keybind, a tray icon or another program.
+        function onWindowsChanged() {
+            const ids = {};
+            let appeared = false;
+            for (const w of Compositor.windows) {
+                ids[w.id] = true;
+                if (!(w.id in root.windowIds))
+                    appeared = true;
+            }
+            root.windowIds = ids;
+            if (appeared && root.open !== "")
                 root.close();
         }
     }
