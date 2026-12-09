@@ -31,17 +31,53 @@ Singleton {
             checker.running = true;
     }
 
+    // An upgrade started from the pill and not finished yet: a second click
+    // would start a second one, and the two would fight over pacman's lock.
+    property bool upgrading: false
+
     // Launch an interactive terminal running the system upgrade, then re-check
-    // as soon as the terminal closes.
+    // once it ends. Not when the terminal program exits: Tern hands the
+    // command to its running instance and exits at once, before paru starts.
+    // The upgrade's own shell writes `upgraded` in the state folder when it
+    // ends, finished, failed or closed, and that is what the bar watches.
     function runUpdate() {
-        if (updater.running || Programs.terminal === "")
+        if (root.upgrading || updater.running || Programs.terminal === "")
             return;
         const cmd = Programs.terminalCommand(["sh", "-c",
-            "if command -v paru >/dev/null 2>&1; then paru -Syu; "
+            // `state` first: inside finish(), $1 would be finish's own.
+            "state=$1; finish() { mkdir -p \"$state\" && date +%s > \"$state/upgraded\"; }; "
+            + "trap finish EXIT; trap 'exit 1' HUP INT TERM; "
+            + "if command -v paru >/dev/null 2>&1; then paru -Syu; "
             + "elif command -v yay >/dev/null 2>&1; then yay -Syu; "
-            + "else sudo pacman -Syu; fi"]);
+            + "else sudo pacman -Syu; fi",
+            "sh", BarConfig.stateDir]);
+        root.upgrading = true;
+        upgradeLimit.restart();
         updater.command = cmd;
         Qt.callLater(() => { updater.running = true; });
+    }
+
+    function upgraded() {
+        root.upgrading = false;
+        upgradeLimit.stop();
+        root.refresh();
+    }
+
+    FileView {
+        path: BarConfig.stateDir + "/upgraded"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            reload();
+            root.upgraded();
+        }
+    }
+
+    // A shell killed outright writes nothing: the pill works again after a while.
+    Timer {
+        id: upgradeLimit
+        interval: 7200000
+        onTriggered: root.upgrading = false
     }
 
     FileView {
