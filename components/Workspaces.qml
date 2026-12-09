@@ -332,11 +332,9 @@ Item {
                 onTapped: Compositor.focusWorkspace(chip.modelData.id)
             }
 
-            // A MouseArea, not a WheelHandler: see BarItem.
-            MouseArea {
+            WheelArea {
                 anchors.fill: parent
-                acceptedButtons: Qt.NoButton
-                onWheel: (wheel) => root.step(wheel.angleDelta.y > 0 ? 1 : -1)
+                onStepped: (delta) => root.step(delta)
             }
         }
     }

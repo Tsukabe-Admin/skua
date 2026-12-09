@@ -3,6 +3,7 @@ import "../singletons"
 
 // Active XKB keyboard layout, from the compositor. Left-click or wheel-down
 // switches to the next layout; right-click or wheel-up switches to the previous.
+// A touchpad swipe switches once.
 BarItem {
     id: root
 
@@ -10,6 +11,7 @@ BarItem {
 
     text: "󰌌 " + Compositor.shortKeyboardLayout
     fg: Theme.t2
+    stepsPerSwipe: 1
 
     onClicked: Compositor.switchLayoutNext()
     onRightClicked: Compositor.switchLayoutPrev()

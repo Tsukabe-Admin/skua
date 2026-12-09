@@ -16,6 +16,9 @@ Item {
     signal rightClicked()
     signal middleClicked()
     signal scrolled(int delta)
+    // The most wheel steps one touchpad swipe may make (WheelArea); 0 for no
+    // limit.
+    property int stepsPerSwipe: 0
 
     // The width animates, but the label's text changes instantly; the label is
     // therefore constrained to the item's *current* width and elides while the
@@ -93,14 +96,15 @@ Item {
         }
     }
 
-    // Wheel events: a MouseArea, not a WheelHandler. On a layer-shell surface a
-    // WheelHandler never receives wheel events (verified on Quickshell 0.3.2:
-    // WheelHandler is silent while HoverHandler and MouseArea.onWheel both
-    // fire), so the volume pill's wheel used to do nothing. `Qt.NoButton` keeps
-    // presses going to the TapHandler above.
-    MouseArea {
+    // Wheel events: a MouseArea (WheelArea), not a WheelHandler. On a
+    // layer-shell surface a WheelHandler never receives wheel events (verified
+    // on Quickshell 0.3.2: WheelHandler is silent while HoverHandler and
+    // MouseArea.onWheel both fire), so the volume pill's wheel used to do
+    // nothing. WheelArea takes no buttons, which keeps presses going to the
+    // TapHandler above.
+    WheelArea {
         anchors.fill: parent
-        acceptedButtons: Qt.NoButton
-        onWheel: (wheel) => root.scrolled(wheel.angleDelta.y > 0 ? 1 : -1)
+        stepsPerSwipe: root.stepsPerSwipe
+        onStepped: (delta) => root.scrolled(delta)
     }
 }

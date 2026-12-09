@@ -1,4 +1,5 @@
 import QtQuick
+import ".."
 import "../../singletons"
 
 // Month calendar and multi-day weather forecast body, shared between the
@@ -52,10 +53,13 @@ Item {
     width: view.implicitWidth
     height: view.implicitHeight
 
-    // Grabs presses on empty padding; the wheel switches months.
-    MouseArea {
+    // Grabs presses on empty padding; the wheel switches months, one per
+    // touchpad swipe.
+    WheelArea {
         anchors.fill: parent
-        onWheel: (wheel) => view.shift(wheel.angleDelta.y > 0 ? -1 : 1)
+        acceptedButtons: Qt.LeftButton
+        stepsPerSwipe: 1
+        onStepped: (delta) => view.shift(-delta)
     }
 
     Column {
