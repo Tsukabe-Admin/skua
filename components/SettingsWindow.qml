@@ -20,7 +20,7 @@ import "../singletons"
 FloatingWindow {
     id: win
 
-    title: "skua settings"
+    title: BarConfig.settingsTitle
     visible: true
     implicitWidth: 1120
     implicitHeight: 720

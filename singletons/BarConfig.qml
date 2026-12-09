@@ -279,18 +279,43 @@ Singleton {
 
     // ── Settings page ──────────────────────────────────────────────────────
 
-    // Open the page on `tab` — "layout", "look", "wallpaper" or "ascii".
-    // Anything else falls back to the layout editor.
-    function openSettings(tab) {
-        root.settingsTab = (tab === "look" || tab === "wallpaper" || tab === "ascii") ? tab : "layout";
-        root.settingsOpen = true;
+    // The settings window's title: how the compositor's window list names it,
+    // and what the README's window rules match.
+    readonly property string settingsTitle: "skua settings"
+
+    // The settings window as the compositor lists it, or null.
+    function settingsWindow() {
+        const list = Compositor.windows;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].title === root.settingsTitle)
+                return list[i];
+        }
+        return null;
     }
 
-    // Mod+B, Mod+W, the gear and the wallpaper button: close when the page is
-    // already showing `tab`, otherwise switch to it. So pressing Mod+W twice
-    // opens and then closes, rather than re-opening.
+    // Open the page on `tab` — "layout", "look", "wallpaper" or "ascii".
+    // Anything else falls back to the layout editor. A page already open stays
+    // wherever it was opened (another workspace, another screen), so it is
+    // brought forward, as Tern.open does with a Tern window.
+    function openSettings(tab) {
+        root.settingsTab = (tab === "look" || tab === "wallpaper" || tab === "ascii") ? tab : "layout";
+        if (!root.settingsOpen) {
+            root.settingsOpen = true;
+            return;
+        }
+        const w = root.settingsWindow();
+        if (w && !w.is_focused)
+            Compositor.focusWindow(w.id);
+    }
+
+    // Mod+B and Mod+W (IPC `settings toggle` / `wallpaper`, also `look` and
+    // `ascii`): close when the page is already showing `tab` in front,
+    // otherwise switch to it. So pressing Mod+W twice opens and then closes,
+    // rather than re-opening; and a page left on another workspace comes
+    // forward instead of closing out of sight.
     function toggleSettings(tab) {
-        if (root.settingsOpen && root.settingsTab === tab) {
+        const w = root.settingsOpen ? root.settingsWindow() : null;
+        if (root.settingsOpen && root.settingsTab === tab && (!w || w.is_focused)) {
             root.settingsOpen = false;
         } else {
             root.openSettings(tab);

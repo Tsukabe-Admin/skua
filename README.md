@@ -275,7 +275,7 @@ which part of the bar, edit `matugen/palette.json`.
   layout, says so in its log, and keeps your text in `bar.json.bad` instead of losing it.
 - **Wallpaper:** Mod+W, or the wallpaper button in the tools pill, opens the settings page straight
   on its Wallpaper tab — `quickshell ipc -c skua call settings wallpaper` does the same, and
-  pressing it again closes the page.
+  pressing it again closes the page (or, when the page is open on another workspace, goes to it).
 - **Album art:** the media popup only loads local cover art (`file:`, `image:`, `data:image`), because a
   remote `https` cover is a tracking pixel the player controls. Start the bar with `SKUA_REMOTE_ART=1`
   to allow it.
