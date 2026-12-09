@@ -72,11 +72,14 @@ Rectangle {
                 font.pixelSize: Theme.fontSize - 2
             }
 
+            // The summary as it came: the spec allows markup only in the body,
+            // so apps do not escape a "<" here, and "Build <main> failed" or
+            // "John Doe <john@example.com>" must not lose the part in brackets.
             Text {
                 textFormat: Text.PlainText
                 visible: text !== ""
                 width: parent.width
-                text: card.notification ? Notify.plain(card.notification.summary) : ""
+                text: card.notification ? card.notification.summary : ""
                 wrapMode: Text.Wrap
                 elide: Text.ElideRight
                 maximumLineCount: 2
