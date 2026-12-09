@@ -297,7 +297,7 @@ which part of the bar, edit `matugen/palette.json`.
   bar (**Show** reveals what you typed), and asks again if it was wrong. Click the connected one to
   disconnect; point at a saved one for **Forget**, which asks for a second click. A network that needs
   more than a password (a company or school login) says "Needs settings" and opens
-  `nm-connection-editor`.
+  `nm-connection-editor` (without it, the row says "Needs nm-connection-editor").
 - **Sound output and input:** with more than one speaker, headset or HDMI output (or microphone),
   quick settings lists them; click one to make it the one in use.
 - **Keep awake:** the coffee tile in quick settings stops the screen from dimming, locking or sleeping

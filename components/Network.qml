@@ -16,5 +16,8 @@ BarItem {
     italic: root.privacy
 
     onClicked: NetStatus.toggleMask()
-    onRightClicked: Quickshell.execDetached(["nm-connection-editor"])
+    onRightClicked: {
+        if (Programs.has("nm-connection-editor"))
+            Quickshell.execDetached(["nm-connection-editor"]);
+    }
 }

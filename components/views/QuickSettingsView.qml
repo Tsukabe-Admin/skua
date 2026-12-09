@@ -389,7 +389,9 @@ Item {
                     status: wifiRow.modelData.connected ? "Connected"
                         : wifiRow.modelData.stateChanging ? "Connecting…"
                         : wifiRow.failure !== "" ? wifiRow.failure
-                        : !WifiNetworks.supported(wifiRow.modelData) ? "Needs settings" : ""
+                        : !WifiNetworks.supported(wifiRow.modelData)
+                            ? (Programs.has("nm-connection-editor") ? "Needs settings" : "Needs nm-connection-editor")
+                        : ""
                     statusColor: wifiRow.modelData.connected ? Theme.accent
                         : (wifiRow.failure !== "" && !wifiRow.modelData.stateChanging) ? Theme.bad : Theme.t3
                     actionText: !wifiRow.modelData.known ? "" : wifiRow.confirming ? "Forget?" : "Forget"
@@ -606,6 +608,7 @@ Item {
             spacing: 6
 
             Chip {
+                visible: Programs.has("nm-connection-editor")
                 text: "Network settings"
                 onClicked: {
                     Popups.close();

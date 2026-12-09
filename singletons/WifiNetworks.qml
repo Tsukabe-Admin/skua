@@ -8,8 +8,8 @@ import Quickshell.Networking
 // Quickshell): the list, connecting, disconnecting and forgetting, and why the
 // last connection to a network failed. A network that needs a password opens
 // WifiPrompt; one that needs more than a password (enterprise logins, WEP)
-// opens nm-connection-editor instead. The radio scans only while the card is
-// open.
+// opens nm-connection-editor instead, when it is installed. The radio scans
+// only while the card is open.
 Singleton {
     id: root
 
@@ -73,8 +73,12 @@ Singleton {
         if (n.connected || n.stateChanging) {
             n.disconnect();
         } else if (!root.supported(n)) {
-            Popups.close();
-            Quickshell.execDetached(["nm-connection-editor"]);
+            // Without nm-connection-editor the row says to install it, and the
+            // card stays open: closing it would only hide that.
+            if (Programs.has("nm-connection-editor")) {
+                Popups.close();
+                Quickshell.execDetached(["nm-connection-editor"]);
+            }
         } else if (root.needsPassword(n)) {
             root.pending = { network: n, screenName: screenName, retry: false };
         } else {
