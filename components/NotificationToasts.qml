@@ -176,9 +176,29 @@ PanelWindow {
                 onActionClicked: (action) => Notifications.invoke(toastSlot.modelData, action)
 
                 Timer {
+                    id: hideTimer
                     interval: Notifications.timeoutFor(toastSlot.modelData)
                     running: interval > 0 && !toast.hovered
                     onTriggered: Notifications.hideToast(toastSlot.modelData)
+                }
+
+                // A replaced notification is the same object, so it keeps this
+                // card and this timer: its new text gets the whole timeout
+                // again, or a replacement near the end of it vanished at once.
+                // Only a running timer starts over: under the pointer it waits,
+                // and starts from the beginning when the pointer leaves.
+                Connections {
+                    target: toastSlot.modelData
+
+                    function onSummaryChanged() {
+                        if (hideTimer.running)
+                            hideTimer.restart();
+                    }
+
+                    function onBodyChanged() {
+                        if (hideTimer.running)
+                            hideTimer.restart();
+                    }
                 }
             }
         }
