@@ -52,7 +52,117 @@ Item {
             .concat(list.filter((f) => !Wallpaper.isFavorite(f.path)).sort(order));
     }
 
+    // The grid's rows, kept in step with `shown` by moving, inserting and
+    // removing rows. Handed a new array instead, the GridView rebuilds every
+    // tile and jumps back to the top, so starring an image (which moves it into
+    // the favourites group) lost your place in a long folder.
+    ListModel {
+        id: gridModel
+    }
+
+    // The paths in gridModel, in its order, so a sync never reads it row by row.
+    property var gridPaths: []
+
+    // More rows out of place than this is a new order (another sort) rather
+    // than a change to this one: building the rows afresh is far quicker than
+    // moving thousands one by one, and a new order starts at the top anyway.
+    readonly property int maxMoves: 100
+
+    // The longest part of `seq` (distinct numbers) that already rises from left
+    // to right, by patience sorting: flags indexed by value.
+    function risingRun(seq) {
+        const tails = [];
+        const before = [];
+        for (let i = 0; i < seq.length; i++) {
+            let lo = 0;
+            let hi = tails.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (seq[tails[mid]] < seq[i])
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            before[i] = lo > 0 ? tails[lo - 1] : -1;
+            tails[lo] = i;
+        }
+        const flags = [];
+        for (let i = tails.length > 0 ? tails[tails.length - 1] : -1; i !== -1; i = before[i])
+            flags[seq[i]] = true;
+        return flags;
+    }
+
+    function syncGrid() {
+        const next = page.shown;
+        // Where each path goes. A plain object, not a Set or Map: QML's look a
+        // key up by going through every key, which made a folder of thousands
+        // of images slow (measured on Qt 6.12).
+        const place = Object.create(null);
+        for (let i = 0; i < next.length; i++)
+            place[next[i].path] = i;
+        let paths = page.gridPaths.slice();
+
+        // What left, a run of neighbours at a time, from the end so the
+        // indexes ahead stay right.
+        for (let end = paths.length; end > 0;) {
+            if (paths[end - 1] in place) {
+                end--;
+                continue;
+            }
+            let start = end - 1;
+            while (start > 0 && !(paths[start - 1] in place))
+                start--;
+            gridModel.remove(start, end - start);
+            paths.splice(start, end - start);
+            end = start;
+        }
+
+        // The rows already in the right order among themselves stay; only the
+        // others move (one, for a star).
+        let steady = page.risingRun(paths.map((path) => place[path]));
+        if (paths.length - steady.filter((flag) => flag).length > page.maxMoves) {
+            gridModel.clear();
+            paths = [];
+            steady = [];
+        }
+        const present = Object.create(null);
+        for (const path of paths)
+            present[path] = true;
+
+        // Front to back, each row that moves or is new goes right after the one
+        // before it, so every row before `at` is in its final order.
+        let at = -1;
+        for (let i = 0; i < next.length;) {
+            const path = next[i].path;
+            if (steady[i]) {
+                at = paths.indexOf(path, at + 1);
+                i++;
+            } else if (present[path]) {
+                const from = paths.indexOf(path);
+                const to = from < at ? at : at + 1;
+                if (from !== to)
+                    gridModel.move(from, to, 1);
+                paths.splice(from, 1);
+                paths.splice(to, 0, path);
+                at = to;
+                i++;
+            } else {
+                const rows = [];
+                for (let j = i; j < next.length && !present[next[j].path]; j++)
+                    rows.push({ path: next[j].path, name: next[j].name });
+                gridModel.insert(at + 1, rows);
+                paths = paths.slice(0, at + 1).concat(rows.map((row) => row.path), paths.slice(at + 1));
+                at += rows.length;
+                i += rows.length;
+            }
+        }
+        page.gridPaths = paths;
+    }
+
+    onShownChanged: page.syncGrid()
+
     Component.onCompleted: {
+        page.syncGrid();
         Wallpaper.rescan();
         // Later than the window's own focus grab, which would otherwise win.
         Qt.callLater(() => searchField.forceActiveFocus());
@@ -250,16 +360,14 @@ Item {
             anchors.bottomMargin: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: page.shown
+            model: gridModel
 
             readonly property int columns: Math.max(1, Math.floor(width / 220))
             cellWidth: Math.floor(width / columns)
             cellHeight: Math.round(cellWidth * 0.625)
 
+            // `path` and `name` are the rows' own.
             delegate: WallpaperTile {
-                required property var modelData
-                path: modelData.path
-                name: modelData.name
                 target: page.target
                 width: grid.cellWidth
                 height: grid.cellHeight
@@ -378,14 +486,16 @@ Item {
                         }
 
                         Rectangle {
+                            id: fillBox
                             width: 140
                             height: 22
                             radius: Theme.isFramed ? Math.max(6, Theme.itemRadius - 2) : height / 2
                             color: Theme.popBg
                             border.width: 1
-                            border.color: Theme.rim
+                            border.color: fillField.activeFocus ? Theme.accent : Theme.rim
 
                             TextInput {
+                                id: fillField
                                 anchors.fill: parent
                                 anchors.leftMargin: 10
                                 anchors.rightMargin: 10
@@ -393,16 +503,25 @@ Item {
                                 color: Theme.t1
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
-                                text: Wallpaper.settings.fillColor
+                                // The colour alone, not the settings object: every
+                                // change replaces that whole object, and a binding on
+                                // it wrote the stored colour over what was being typed
+                                // whenever any other setting changed. A string
+                                // property signals only when its value changes.
+                                readonly property string stored: Wallpaper.settings.fillColor
+                                text: fillField.stored
 
-                                onAccepted: {
-                                    if (/^#[0-9a-fA-F]{6}$/.test(text))
-                                        Wallpaper.setFillColor(text);
-                                    else
+                                // Enter, or leaving the field (a click anywhere else on
+                                // the page, see clickWatch): a colour is applied,
+                                // anything else is put back.
+                                onEditingFinished: {
+                                    if (!/^#[0-9a-fA-F]{6}$/.test(fillField.text))
                                         // Put the binding back, not just the value: a
                                         // plain assignment would stop the field
                                         // following the setting from here on.
-                                        text = Qt.binding(() => Wallpaper.settings.fillColor);
+                                        fillField.text = Qt.binding(() => fillField.stored);
+                                    else if (fillField.text !== fillField.stored)
+                                        Wallpaper.setFillColor(fillField.text);
                                 }
                             }
                         }
@@ -659,6 +778,26 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
+            }
+        }
+    }
+
+    // A click anywhere else on the page ends an edit of the edge colour, so a
+    // typed colour is applied before whatever the click does. The buttons and
+    // tiles take no keyboard focus, so the field would otherwise keep it, and
+    // the colour would wait unapplied. It sits above everything and only
+    // watches: a PointHandler lets the click through to what is under it, and
+    // one on the page itself never sees a click a button below has taken.
+    Item {
+        id: clickWatch
+        anchors.fill: parent
+
+        PointHandler {
+            id: clickPoint
+            onActiveChanged: {
+                if (clickPoint.active && fillField.activeFocus
+                        && !fillBox.contains(fillBox.mapFromItem(clickWatch, clickPoint.point.position)))
+                    searchField.forceActiveFocus();
             }
         }
     }
