@@ -5,6 +5,16 @@ import "components"
 import "singletons"
 
 ShellRoot {
+    id: shell
+
+    // Every IPC call answers with one line: "ok", or "refused: " and why it
+    // did nothing (`bar cycleLook` answers with the look it switched to).
+    // `qs ipc call` exits 0 whatever happens, even for a function that does
+    // not exist, so a script reads this line, not the exit status.
+    function reply(refusal) {
+        return refusal ? "refused: " + refusal : "ok";
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -56,30 +66,36 @@ ShellRoot {
         target: "settings"
 
         // Mod+B and the gear: the layout editor.
-        function toggle(): void {
+        function toggle(): string {
             BarConfig.toggleSettings("layout");
+            return "ok";
         }
 
-        function open(): void {
+        function open(): string {
             BarConfig.openSettings("layout");
+            return "ok";
         }
 
-        function look(): void {
+        function look(): string {
             BarConfig.toggleSettings("look");
+            return "ok";
         }
 
         // Mod+W and the tools pill's wallpaper button.
-        function wallpaper(): void {
+        function wallpaper(): string {
             BarConfig.toggleSettings("wallpaper");
+            return "ok";
         }
 
         // Right-click on the ASCII pill: the animated-wallpaper and pill controls.
-        function ascii(): void {
+        function ascii(): string {
             BarConfig.toggleSettings("ascii");
+            return "ok";
         }
 
-        function close(): void {
+        function close(): string {
             BarConfig.settingsOpen = false;
+            return "ok";
         }
     }
 
@@ -87,20 +103,24 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
 
-        function toggle(): void {
+        function toggle(): string {
             Launcher.toggleOnFocused("all", "");
+            return "ok";
         }
 
-        function clipboard(): void {
+        function clipboard(): string {
             Launcher.toggleOnFocused("all", ";");
+            return "ok";
         }
 
-        function power(): void {
+        function power(): string {
             Launcher.toggleOnFocused("power", "");
+            return "ok";
         }
 
-        function close(): void {
+        function close(): string {
             Launcher.close();
+            return "ok";
         }
     }
 
@@ -109,8 +129,8 @@ ShellRoot {
     IpcHandler {
         target: "tern"
 
-        function open(): void {
-            Tern.open();
+        function open(): string {
+            return shell.reply(Tern.open());
         }
     }
 
@@ -118,28 +138,30 @@ ShellRoot {
     IpcHandler {
         target: "bar"
 
-        function calendar(): void {
-            Popups.toggle("calendar", Popups.focusedScreenName());
+        function calendar(): string {
+            return shell.reply(Popups.toggle("calendar", Popups.focusedScreenName()));
         }
 
-        function media(): void {
-            Popups.toggle("media", Popups.focusedScreenName());
+        function media(): string {
+            return shell.reply(Popups.toggle("media", Popups.focusedScreenName()));
         }
 
-        function quickSettings(): void {
-            Popups.toggle("quick", Popups.focusedScreenName());
+        function quickSettings(): string {
+            return shell.reply(Popups.toggle("quick", Popups.focusedScreenName()));
         }
 
-        function notifications(): void {
-            Popups.toggle("notifications", Popups.focusedScreenName());
+        function notifications(): string {
+            return shell.reply(Popups.toggle("notifications", Popups.focusedScreenName()));
         }
 
-        function cycleLook(): void {
-            BarConfig.cycleLook();
+        // Answers with the look it switched to ("pills" or "frame").
+        function cycleLook(): string {
+            return BarConfig.cycleLook();
         }
 
-        function close(): void {
+        function close(): string {
             Popups.close();
+            return "ok";
         }
     }
 
@@ -147,12 +169,14 @@ ShellRoot {
     IpcHandler {
         target: "notifications"
 
-        function clear(): void {
+        function clear(): string {
             Notifications.clear();
+            return "ok";
         }
 
-        function toggleDnd(): void {
+        function toggleDnd(): string {
             Notifications.toggleDnd();
+            return "ok";
         }
     }
 

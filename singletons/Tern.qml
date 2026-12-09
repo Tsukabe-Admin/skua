@@ -36,9 +36,10 @@ Singleton {
     // an existing window forward so the tab lands on screen.
     readonly property string home: String(Quickshell.env("HOME") || "")
 
+    // Returns "" when it launched, else why not (an IPC call reports that).
     function open() {
         if (!root.installed)
-            return;
+            return "tern was not found on PATH or in ~/.local/bin";
         var id = -1;
         for (var i = 0; i < Compositor.windows.length; i++) {
             var w = Compositor.windows[i];
@@ -48,6 +49,7 @@ Singleton {
         if (id >= 0)
             Compositor.focusWindow(id);
         Quickshell.execDetached([root.bin, root.home]);
+        return "";
     }
 
     Process {

@@ -99,6 +99,10 @@ opens and closes the window many times a second.
 `bar close`, `bar cycleLook`, `settings look`, `settings ascii`, `notifications clear`,
 `notifications toggleDnd`, `tern open`.)
 
+Each call prints one line: `ok`, or `refused:` and the reason when it did nothing (`tern open`
+without Tern, `bar media` with no player, a popup asked for under a fullscreen window). `bar cycleLook`
+prints the look it switched to. `quickshell ipc call` exits 0 either way, so a script reads that line.
+
 The bar is also your notification daemon: take swaync, mako or dunst out of your autostart. While one
 of them runs, the bar logs two warnings about it and takes over the moment it exits.
 
