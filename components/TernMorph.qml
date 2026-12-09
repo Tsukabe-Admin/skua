@@ -34,6 +34,11 @@ PanelWindow {
     property rect toRect: Qt.rect(0, 0, 0, 0)
     property var knownTernIds: []
     property double startedAt: 0
+    // While true the shape jumps instead of animating. It is put on the pill
+    // before it grows: a Behavior starts from wherever the shape last was, the
+    // screen's top-left corner at zero size the first time, and the pill's old
+    // place after the pill moved. And it goes back there at once when hidden.
+    property bool placing: false
 
     function ternIdsNow() {
         var out = [];
@@ -60,7 +65,9 @@ PanelWindow {
         if (overlay.running)
             return;
         const p = item.mapToItem(null, 0, 0);
+        overlay.placing = true;
         overlay.fromRect = Qt.rect(Theme.barMarginSide + p.x, Theme.barMarginTop + p.y, item.width, item.height);
+        overlay.placing = false;
         // The overlay window is not realized yet, so aim with the screen size
         // (the work area, inset by niri's gaps below the reserved bar strip;
         // the Frame look also reserves its thickness on the sides and the bottom).
@@ -111,36 +118,42 @@ PanelWindow {
         // OutSine, not OutCubic: OutCubic covers ~80% of the travel in the first
         // third, which read as a black flash instead of a growth.
         Behavior on x {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionSlow
                 easing.type: Easing.OutSine
             }
         }
         Behavior on y {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionSlow
                 easing.type: Easing.OutSine
             }
         }
         Behavior on width {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionSlow
                 easing.type: Easing.OutSine
             }
         }
         Behavior on height {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionSlow
                 easing.type: Easing.OutSine
             }
         }
         Behavior on radius {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionSlow
                 easing.type: Easing.OutSine
             }
         }
         Behavior on opacity {
+            enabled: !overlay.placing
             NumberAnimation {
                 duration: Theme.motionBase
                 easing.type: Easing.OutCubic
@@ -166,9 +179,11 @@ PanelWindow {
         id: doneTimer
         interval: Theme.motionBase + 140
         onTriggered: {
+            overlay.placing = true;
             overlay.running = false;
             overlay.fading = false;
             overlay.visible = false;
+            overlay.placing = false;
         }
     }
 }
