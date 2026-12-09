@@ -51,17 +51,22 @@ Singleton {
         }
     }
 
-    // Open the Tern block on the given tab ("" = Home). The engine leaves empty
-    // sentinel files in the data dir; the plugin's window half routes them to the
-    // block, so no palette interaction is needed.
+    // Open the Tern block on the given tab ("" = as it was). The engine leaves
+    // empty sentinel files in the data dir; the plugin's window half routes
+    // them to a new block on that tab, so no palette interaction is needed. A
+    // block that is already open is only focused, and it changes tab when the
+    // plugin sees tab.request (written first, as {"tab", "at"}).
     function open(tab) {
         if (!Tern.installed)
             return;
         var base = (root.status && root.status.data) ? root.status.data : root.dataDir;
         var file = base + "/open" + (tab ? "-" + tab : "") + ".poke";
         Quickshell.execDetached(["sh", "-c",
-            "\"$1\" focus PokeToken >/dev/null 2>&1 || \"$1\" open \"$2\"",
-            "sh", Tern.bin, file]);
+            "if [ -n \"$3\" ]; then "
+            + "printf '{\"tab\": \"%s\", \"at\": %s}\\n' \"$3\" \"$4\" > \"$5/tab.request.tmp\" "
+            + "&& mv \"$5/tab.request.tmp\" \"$5/tab.request\"; fi; "
+            + "\"$1\" focus PokeToken >/dev/null 2>&1 || \"$1\" open \"$2\"",
+            "sh", Tern.bin, file, tab || "", String(Date.now()), base]);
     }
 
     // Run one engine command detached (scan --force, act …).
