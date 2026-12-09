@@ -22,7 +22,8 @@ Singleton {
 
     property var status: null
     property bool available: false
-    property int generatedAt: 0
+    // Milliseconds since 1970: past what an `int` (32 bits) holds.
+    property real generatedAt: 0
     // Polls in a row that found no status.json.
     property int misses: 0
 
