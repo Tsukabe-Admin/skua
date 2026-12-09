@@ -21,6 +21,13 @@ Scope {
         return '"' + String(s).replace(/[\\"]/g, "\\$&") + '"';
     }
 
+    // Hyprland reports focus moving to no window at all (to an empty workspace,
+    // say) as an `activewindowv2` event with no address. Quickshell 0.3.2 drops
+    // that event and keeps the last window as Hyprland.activeToplevel, which
+    // then reads as focused until it closes; this remembers the event instead
+    // (see onRawEvent).
+    property bool noWindowFocused: false
+
     // A window in niri's shape. The id is the window's address as a number
     // (user-space addresses fit in a double exactly), so code that compares ids
     // or passes one back to focusWindow works unchanged.
@@ -31,7 +38,7 @@ Scope {
             app_id: (t.wayland && t.wayland.appId) || (t.lastIpcObject && t.lastIpcObject.class) || "",
             workspace_id: t.workspace ? t.workspace.id : -1,
             output: t.monitor ? t.monitor.name : "",
-            is_focused: t.activated
+            is_focused: t.activated && !root.noWindowFocused
         };
     }
 
@@ -95,7 +102,7 @@ Scope {
     }
 
     function focusedWindowOn(output) {
-        const t = Hyprland.activeToplevel;
+        const t = root.noWindowFocused ? null : Hyprland.activeToplevel;
         return (t && t.monitor && t.monitor.name === output) ? root.windowOf(t) : null;
     }
 
@@ -217,6 +224,8 @@ Scope {
             // fullscreenOutputs).
             if (name === "openwindow" || name === "fullscreen") {
                 Hyprland.refreshToplevels();
+            } else if (name === "activewindowv2") {
+                root.noWindowFocused = String(event.data) === "";
             } else if (name === "activelayout" || name === "configreloaded") {
                 keyboardRefresh.restart();
             } else if (name === "activespecial") {
