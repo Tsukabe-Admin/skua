@@ -23,9 +23,14 @@ Singleton {
     }
     readonly property bool enabled: root.device !== null && Networking.wifiEnabled
 
-    // Named networks: the connected one first, then known ones, then by signal.
+    // Named networks in range: the connected one first, then known ones, then
+    // by signal. Quickshell lists every saved network, also one far away; it
+    // has no access point and so a signal of 0. Listed, such a network pushed
+    // the nearby ones behind "Show N more", and a click on it dropped the
+    // working connection to try one that cannot answer.
     readonly property var list: root.device
-        ? root.device.networks.values.filter((n) => n.name !== "")
+        ? root.device.networks.values.filter((n) => n.name !== ""
+                && (n.connected || n.stateChanging || n.signalStrength > 0))
             .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
         : []
 
