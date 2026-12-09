@@ -11,11 +11,14 @@ import "../singletons"
 // Only a question that needs typing (`typed`) takes the keyboard, and its
 // Enter counts only once the question has been up for half a second and the
 // key is not a held key repeating. Other questions are answered with the
-// mouse: a key meant for something else must never answer them.
+// mouse: a key meant for something else must never answer them. The buttons
+// too count only after that half second: a second click meant for the question
+// before must not answer the one that came up under the pointer.
 PanelWindow {
     id: win
 
-    // Any new value is a new question: the field starts empty and Enter waits.
+    // Any new value is a new question: the field starts empty, and Enter and
+    // the buttons wait.
     property var token: null
     property bool open: false
     property string screenName: ""
@@ -38,7 +41,7 @@ PanelWindow {
     property string layerNamespace: "skua-prompt"
 
     readonly property bool ready: !win.typed || win.accept(field.text)
-    property bool keysArmed: false
+    property bool armed: false
     property bool revealed: false
 
     signal primary(string text)
@@ -60,7 +63,7 @@ PanelWindow {
     // not have caught up yet while this runs, so the field takes the focus a
     // moment later, once it has.
     onTokenChanged: {
-        win.keysArmed = false;
+        win.armed = false;
         win.revealed = false;
         field.text = "";
         armTimer.restart();
@@ -79,7 +82,7 @@ PanelWindow {
     Timer {
         id: armTimer
         interval: 500
-        onTriggered: win.keysArmed = true
+        onTriggered: win.armed = true
     }
 
     Rectangle {
@@ -188,7 +191,7 @@ PanelWindow {
 
                         Keys.onPressed: (event) => {
                             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                if (!event.isAutoRepeat && win.keysArmed)
+                                if (!event.isAutoRepeat && win.armed)
                                     win.answer();
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Escape) {
@@ -214,7 +217,10 @@ PanelWindow {
 
                 Chip {
                     text: win.secondaryText
-                    onClicked: win.secondary()
+                    onClicked: {
+                        if (win.armed)
+                            win.secondary();
+                    }
                 }
 
                 Chip {
@@ -222,7 +228,10 @@ PanelWindow {
                     text: win.primaryText
                     selected: true
                     enabled: win.ready
-                    onClicked: win.answer()
+                    onClicked: {
+                        if (win.armed)
+                            win.answer();
+                    }
                 }
             }
         }

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import "pairing.js" as Pairing
 
 // Skua's Bluetooth pairing agent. A pairing can need a person: a PIN or a
 // passkey to type, a number to compare with the one on the device, "may this
@@ -22,12 +23,34 @@ Singleton {
     readonly property bool outdated: helper.outdated
     // Registered with BlueZ: its questions come to the bar.
     property bool active: false
-    // The question on screen, or null:
+    // Every question BlueZ has put that is not answered yet, and every code
+    // still to be typed on a device, oldest first (pairing.js):
     //   { id, kind, device, address, code, entered, uuid, screenName }
     // kind "pin" or "passkey": type an answer. "confirm", "authorize" or
     // "service": yes or no. "show-pin" or "show-passkey": type this code on the
-    // device itself; nothing to answer, and no id.
+    // device itself; nothing to answer, and no id. screenName is null until it
+    // comes on screen.
+    property var queue: []
+    // The one on screen, or null: the oldest. One that comes later waits
+    // behind it rather than replacing it: a question replaced would never be
+    // answered, a code replaced would not come back, and the card would change
+    // under a click meant for the one before.
     property var prompt: null
+
+    // Every change to the queue goes through here. The card changes only when
+    // the front entry does: a code behind it that is shown again must not
+    // empty a PIN being typed on it.
+    function setQueue(list) {
+        let front = list.length > 0 ? list[0] : null;
+        // One that waited comes up on the screen that has the focus now.
+        if (front !== null && front.screenName === null) {
+            front = Object.assign({}, front, { screenName: Popups.focusedScreenName() });
+            list = [front].concat(list.slice(1));
+        }
+        root.queue = list;
+        if (root.prompt !== front)
+            root.prompt = front;
+    }
 
     function deviceFor(p) {
         if (!p)
@@ -57,18 +80,19 @@ Singleton {
             reply.passkey = Number(value);
         else
             reply.accept = value === true;
-        root.prompt = null;
+        root.setQueue(root.queue.filter((q) => q !== p));
         helper.send(reply);
     }
 
-    // Closes the prompt without a yes. A question is refused (an answer without
-    // a value), a code on screen is withdrawn, and a pairing the card started
-    // ends too, so its row goes back to "Pair" rather than "Couldn't pair".
+    // Closes the prompt on screen without a yes. A question is refused (an
+    // answer without a value), a code on screen is withdrawn, and a pairing the
+    // card started ends too, so its row goes back to "Pair" rather than
+    // "Couldn't pair". The next one waiting comes up.
     function dismiss() {
         const p = root.prompt;
         if (!p)
             return;
-        root.prompt = null;
+        root.setQueue(root.queue.filter((q) => q !== p));
         console.info("Bluetooth: the question (" + p.kind + ") for " + p.address + " was closed here");
         if (p.id !== undefined)
             helper.send({ id: p.id });
@@ -86,30 +110,33 @@ Singleton {
             console.info("Bluetooth: registered with BlueZ as the pairing agent");
         } else if (message.event === "waiting") {
             root.active = false;
-            root.prompt = null;
+            root.setQueue([]);
             console.info("Bluetooth: BlueZ is not running; no pairing agent until it is");
         } else if (message.event === "request") {
             root.open(message, message.kind);
         } else if (message.event === "show") {
             root.open(message, "show-" + message.kind);
         } else if (message.event === "cancel") {
-            if (root.prompt !== null)
-                console.info("Bluetooth: BlueZ withdrew its question for " + root.prompt.address);
-            root.prompt = null;
+            // BlueZ withdraws the request it is waiting on, never a code, and
+            // the helper says which by id; one older than 0.1.5 does not, and
+            // every request goes (pairing.js). A list reaches here as a Qt
+            // sequence (see HelperJob), so it is copied into an array.
+            const ids = message.ids ? Array.from(message.ids) : null;
+            const left = Pairing.withdrawn(root.queue, ids);
+            for (const p of root.queue) {
+                if (!left.includes(p))
+                    console.info("Bluetooth: BlueZ withdrew its question (" + p.kind + ") for " + p.address);
+            }
+            root.setQueue(left);
         } else if (message.event === "error") {
             console.warn("skua-helper bluetooth:", message.message);
         }
     }
 
-    // BlueZ asks one question at a time, so a new one replaces whatever is on
-    // screen. A code shown again (a key was typed on the device) stays on the
-    // screen it is on.
+    // A new question or code waits behind the one on screen. A code shown
+    // again (a key was typed on the device) takes the place of the old one.
     function open(message, kind) {
-        const old = root.prompt;
-        const same = old !== null && old.device === message.device && old.kind === kind;
-        if (!same)
-            console.info("Bluetooth: BlueZ asks (" + kind + ") for " + String(message.address || ""));
-        root.prompt = {
+        const next = Pairing.added(root.queue, {
             id: message.id,
             kind: kind,
             device: String(message.device || ""),
@@ -117,20 +144,30 @@ Singleton {
             code: String(message.code || ""),
             entered: typeof message.entered === "number" ? message.entered : -1,
             uuid: String(message.uuid || ""),
-            screenName: same ? old.screenName : Popups.focusedScreenName()
-        };
+            screenName: null
+        });
+        if (next.length > root.queue.length)
+            console.info("Bluetooth: BlueZ asks (" + kind + ") for " + String(message.address || "")
+                + (root.queue.length > 0 ? ", behind the one on screen" : ""));
+        root.setQueue(next);
     }
 
-    // A code on screen closes when its device has paired or the card's pairing
-    // has failed, also when BlueZ does not say so.
+    // A code closes when its device has paired or the card's pairing has
+    // failed, also when BlueZ does not say so, and one waiting behind the card
+    // too, so it does not come up after it is of no use.
     Timer {
         interval: 500
         repeat: true
-        running: root.prompt !== null && root.prompt.kind.indexOf("show-") === 0
+        running: root.queue.some((p) => Pairing.isCode(p))
         onTriggered: {
-            const device = root.deviceFor(root.prompt);
-            if (device && (device.paired || BluetoothDevices.stateOf(device) === "failed"))
-                root.prompt = null;
+            const left = root.queue.filter((p) => {
+                if (!Pairing.isCode(p))
+                    return true;
+                const device = root.deviceFor(p);
+                return !(device && (device.paired || BluetoothDevices.stateOf(device) === "failed"));
+            });
+            if (left.length < root.queue.length)
+                root.setQueue(left);
         }
     }
 
@@ -140,7 +177,7 @@ Singleton {
         onReceived: (message) => root.handle(message)
         onStopped: {
             root.active = false;
-            root.prompt = null;
+            root.setQueue([]);
         }
     }
 }

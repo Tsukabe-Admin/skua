@@ -21,7 +21,10 @@
 //!     a yes/no question is answered {"id":7,"accept":true}
 //! {"event":"show","kind":"pin"|"passkey","device":PATH,"address":ADDR,"code":"012345","entered":3}
 //!     type this code on the device itself; nothing to answer
-//! {"event":"cancel"}     BlueZ withdrew its question (it waits one minute at most)
+//! {"event":"cancel","ids":[7]}   BlueZ withdrew its question (it waits one
+//!     minute at most); "ids" are the requests that need no answer now. BlueZ
+//!     puts one question at a time, so there is one id, or none when the
+//!     question was answered just before. A code being shown is not withdrawn.
 //! {"event":"error","message":"..."}   something failed; the job goes on
 //! ```
 //!
@@ -139,9 +142,18 @@ impl Agent {
         }));
     }
 
-    /// Drops every question still waiting; each one ends as Canceled.
-    fn cancel_all(&self) {
-        self.waiting.lock().unwrap().clear();
+    /// Drops every question still waiting; each one ends as Canceled. Returns
+    /// their ids, lowest first.
+    fn cancel_all(&self) -> Vec<u64> {
+        let mut ids: Vec<u64> = self
+            .waiting
+            .lock()
+            .unwrap()
+            .drain()
+            .map(|(id, _)| id)
+            .collect();
+        ids.sort_unstable();
+        ids
     }
 }
 
@@ -208,10 +220,11 @@ impl Agent {
     }
 
     /// BlueZ withdrew its question: nobody answered within a minute, or the
-    /// pairing ended some other way.
+    /// pairing ended some other way. The ids tell the bar which question to
+    /// close, so a code on screen for another device stays.
     fn cancel(&self) {
-        self.cancel_all();
-        emit(json!({"event": "cancel"}));
+        let ids = self.cancel_all();
+        emit(json!({"event": "cancel", "ids": ids}));
     }
 }
 
