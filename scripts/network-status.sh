@@ -19,16 +19,29 @@ json_escape() {
     printf '%s' "$s"
 }
 
-# Get the interface used by the default route.
-IFACE=$(ip route show default 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+# The interface of the default route: IPv4's, else IPv6's. `ip route` alone
+# lists only IPv4, and a network with only IPv6 (or whose DHCP failed while
+# router advertisements work) is online too. A route that only refuses
+# traffic (unreachable, blackhole, prohibit: what a VPN's leak protection may
+# add for IPv6) is no way out.
+default_dev() {
+    ip "$1" route show default 2>/dev/null \
+        | awk '$1 ~ /^(unreachable|blackhole|prohibit|throw)$/ {next}
+               {for (i=1; i<=NF; i++) if ($i=="dev") {print $(i+1); exit}}'
+}
+IFACE=$(default_dev -4)
+[ -z "$IFACE" ] && IFACE=$(default_dev -6)
 
 if [ -z "$IFACE" ]; then
     echo '{"text": "󰤮  Offline", "tooltip": "No network connection", "class": "disconnected"}'
     exit 0
 fi
 
-# Get IPv4 address
+# Its address: IPv4, else a global IPv6 one (not the link-local fe80:: every
+# interface has, nor one being retired).
 IP=$(ip -4 addr show "$IFACE" 2>/dev/null | awk '/inet /{split($2, a, "/"); print a[1]; exit}')
+[ -z "$IP" ] && IP=$(ip -6 addr show dev "$IFACE" scope global -deprecated 2>/dev/null \
+    | awk '/inet6 /{split($2, a, "/"); print a[1]; exit}')
 [ -z "$IP" ] && IP="No IP"
 
 # Wireless vs wired
