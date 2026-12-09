@@ -82,3 +82,60 @@ test("a negative contrast reaches matugen as a value, not a flag", () => {
     assert.ok(args.includes("--contrast=-0.5"));
     assert.equal(args[args.length - 1], "/w/a b.png");
 });
+
+// Each one is needed: without "-j hex" matugen prints no JSON and every
+// recolour fails to read it; without "-t" the scheme picker does nothing.
+test("matugen gets the scheme, the first source colour and JSON in hex", () => {
+    assert.deepEqual(lib.matugenImageArgs("/w/a.png", "scheme-tonal-spot", 0),
+        ["image", "-t", "scheme-tonal-spot", "--contrast=0", "--source-color-index", "0",
+            "-j", "hex", "/w/a.png"]);
+});
+
+// tests/fixtures/matugen-4.2.0-colors.json is the "colors" part of what
+// `matugen image <picture> -t scheme-tonal-spot --contrast=0
+// --source-color-index 0 -j hex --dry-run` printed (matugen 4.2.0).
+const matugen = JSON.parse(readFileSync(new URL("fixtures/matugen-4.2.0-colors.json", import.meta.url), "utf8"));
+
+test("the palette comes out of matugen's real colour data", () => {
+    assert.deepEqual(lib.paletteOf(matugen), {
+        card: "#0c0e13", ink: "#e2e2e9", muted: "#c4c6d0", dim: "#8e9099",
+        faint: "#44474e", accent: "#aac7ff", live: "#dcbce0", bad: "#ffb4ab"
+    });
+});
+
+test("a theme writes exactly the roles matugen writes", () => {
+    assert.deepEqual(Object.keys(roles("nord")).sort(), Object.keys(matugen.colors).sort());
+});
+
+// WCAG contrast ratio of two "#rrggbb" colours.
+function contrast(a, b) {
+    const lum = (hex) => {
+        const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+            .map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+// A text role mapped to the wrong colour (on_primary to primary, say) lands
+// near 1:1. matugen's own pairs are above 5:1; the dimmest theme pair today is
+// one-dark's on_surface_variant at 2.8:1.
+test("every theme's text roles stand out from what they are drawn on", () => {
+    for (const p of presets) {
+        const r = lib.presetRoles(p);
+        for (const role of Object.keys(r).filter((k) => k.startsWith("on_") && k.slice(3) in r))
+            assert.ok(contrast(r[role], r[role.slice(3)]) >= 2.5, `${p.id} ${role}`);
+    }
+});
+
+test("every theme's surfaces go from darkest to brightest", () => {
+    const ladder = ["surface_container_lowest", "surface_container_low", "surface_container",
+        "surface_container_high", "surface_container_highest"];
+    for (const p of presets) {
+        const r = lib.presetRoles(p);
+        for (let i = 1; i < ladder.length; i++)
+            assert.ok(contrast(r[ladder[i]], "#000000") >= contrast(r[ladder[i - 1]], "#000000"), `${p.id} ${ladder[i]}`);
+        assert.ok(contrast(r.surface_bright, "#000000") > contrast(r.surface, "#000000"), `${p.id} surface_bright`);
+    }
+});
