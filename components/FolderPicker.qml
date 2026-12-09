@@ -33,6 +33,10 @@ FocusScope {
     // Why the last place asked for was not gone to.
     property string message: ""
     property bool opened: false
+    // "Use this folder" was pressed before the listing of `path` arrived. A
+    // folder that exists can still be one that cannot be read, and only its
+    // listing says so, so the choice waits for it (see refresh()).
+    property bool choosing: false
 
     signal chosen(string path)
     signal closed
@@ -67,6 +71,7 @@ FocusScope {
     }
 
     function close() {
+        picker.choosing = false;
         if (!picker.opened)
             return;
         picker.opened = false;
@@ -96,6 +101,19 @@ FocusScope {
         // A path typed but not yet entered is the one meant.
         if (field.text.trim() !== "" && !picker.go(field.text))
             return;
+        if (picker.loading) {
+            picker.choosing = true;
+            return;
+        }
+        picker.choose();
+    }
+
+    // A folder that cannot be read would leave the wallpaper grid empty, so it
+    // is not chosen: the picker stays on it and says why.
+    function choose() {
+        picker.choosing = false;
+        if (picker.unreadable)
+            return;
         const chosenPath = picker.path;
         picker.close();
         picker.chosen(chosenPath);
@@ -118,6 +136,8 @@ FocusScope {
         // list it shows is kept as it is.
         if (target === picker.path)
             return;
+        // A choice still waiting was for the folder being left.
+        picker.choosing = false;
         picker.path = target;
         picker.folders = [];
         picker.unreadable = false;
@@ -184,6 +204,8 @@ FocusScope {
         picker.unreadable = names.length === 0;
         picker.folders = FolderPath.visibleFolders(names);
         picker.loading = false;
+        if (picker.choosing)
+            picker.choose();
     }
 
     // ── What it looks like ─────────────────────────────────────────────────
