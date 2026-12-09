@@ -1,19 +1,27 @@
 .pragma library
 
 // A keyboard layout's short name for the keyboard pill: "English (US)" → "US",
-// "German" → "DE", "English (Dvorak)" → "DV". Shared by every compositor.
+// "German" → "DE", "German (US)" → "DE", "English (Dvorak)" → "DV",
+// "Portuguese (Brazil)" → "BR". Shared by every compositor.
+//
+// A short code in parentheses names the layout only for English: in "German
+// (US)" (German letters on a US keyboard), "Russian (DOS)" or "Hebrew (lyx)"
+// it is a variant, and the language is what tells two layouts apart.
 function abbreviate(name) {
     const s = String(name || "").trim();
     if (s === "")
         return "";
+    const language = s.split(/[\s(]+/)[0].toLowerCase();
     const paren = /\(([^)]+)\)/.exec(s);
     if (paren) {
         const inner = paren[1].trim();
-        if (/^[A-Za-z]{2,3}$/.test(inner))
-            return inner.toUpperCase();
-        const codePrefix = /^([A-Z]{2,3})(?:[,;\s]|$)/.exec(inner);
-        if (codePrefix)
-            return codePrefix[1];
+        if (language === "english") {
+            if (/^[A-Za-z]{2,3}$/.test(inner))
+                return inner.toUpperCase();
+            const codePrefix = /^([A-Z]{2,3})(?:[,;\s]|$)/.exec(inner);
+            if (codePrefix)
+                return codePrefix[1];
+        }
         const lowerInner = inner.toLowerCase();
         if (lowerInner.indexOf("dvorak") !== -1)
             return "DV";
@@ -27,7 +35,7 @@ function abbreviate(name) {
             return "CA";
         if (lowerInner.indexOf("austral") !== -1)
             return "AU";
-        if (lowerInner.indexOf("latin") !== -1)
+        if (lowerInner.indexOf("latin america") !== -1)
             return "LA";
     }
     const map = {
@@ -37,8 +45,7 @@ function abbreviate(name) {
         swedish: "SE", norwegian: "NO", danish: "DK", finnish: "FI", turkish: "TR",
         czech: "CZ", greek: "GR", vietnamese: "VN", thai: "TH", hindi: "IN"
     };
-    const firstWord = s.split(/[\s(]+/)[0].toLowerCase();
-    if (firstWord in map)
-        return map[firstWord];
+    if (language in map)
+        return map[language];
     return s.slice(0, 2).toUpperCase();
 }
