@@ -13,6 +13,16 @@ BarItem {
     readonly property bool hasWindow: root.win !== null
 
     visible: root.hasWindow
-    text: root.rawTitle.length > 40 ? root.rawTitle.substr(0, 39) + "…" : root.rawTitle
+    // Counted in characters, as waybar did, not in UTF-16 units: a cut by
+    // units could split an emoji in half and show a broken glyph before "…".
+    // A title of 40 units or fewer has 40 characters or fewer. The spread, not
+    // Array.from: in Qt's JavaScript (6.12) Array.from splits a string into
+    // UTF-16 units too.
+    text: {
+        if (root.rawTitle.length <= 40)
+            return root.rawTitle;
+        const chars = [...root.rawTitle];
+        return chars.length > 40 ? chars.slice(0, 39).join("") + "…" : root.rawTitle;
+    }
     fg: Theme.t2
 }
