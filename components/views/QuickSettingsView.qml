@@ -342,6 +342,18 @@ Item {
             width: parent.width
             spacing: 2
 
+            // The list re-sorts as signal strengths change: under the pointer
+            // its rows keep their places (HeldList).
+            HoverHandler {
+                id: wifiHover
+            }
+
+            HeldList {
+                id: wifiShown
+                source: WifiNetworks.list
+                hold: wifiHover.hovered
+            }
+
             Text {
                 textFormat: Text.PlainText
                 bottomPadding: 4
@@ -365,7 +377,7 @@ Item {
             }
 
             Repeater {
-                model: WifiNetworks.expanded ? WifiNetworks.list : WifiNetworks.list.slice(0, 6)
+                model: WifiNetworks.expanded ? wifiShown.items : wifiShown.items.slice(0, 6)
 
                 DeviceRow {
                     id: wifiRow
@@ -413,6 +425,19 @@ Item {
             visible: BluetoothDevices.enabled
             width: parent.width
             spacing: 2
+
+            // Nearby devices re-sort as they are found and named: under the
+            // pointer the rows keep their places, so a click pairs the device
+            // it was aimed at (HeldList).
+            HoverHandler {
+                id: bluetoothHover
+            }
+
+            HeldList {
+                id: nearbyShown
+                source: BluetoothDevices.nearby
+                hold: bluetoothHover.hovered
+            }
 
             Item {
                 width: parent.width
@@ -534,7 +559,7 @@ Item {
             // connected and moves up to the paired list. A click while it
             // pairs cancels.
             Repeater {
-                model: BluetoothDevices.nearbyExpanded ? BluetoothDevices.nearby : BluetoothDevices.nearby.slice(0, 6)
+                model: BluetoothDevices.nearbyExpanded ? nearbyShown.items : nearbyShown.items.slice(0, 6)
 
                 DeviceRow {
                     id: nearbyRow
