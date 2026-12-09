@@ -93,7 +93,14 @@ PopupWindow {
     color: "transparent"
 
     readonly property int cardWidth: 280
-    readonly property int cardHeight: content.implicitHeight + 16
+    // As tall as its entries, but never past the bottom of the screen: a longer
+    // menu (a clipboard manager's history, a crowded Wi-Fi list) scrolls inside
+    // the card, so its last entries can still be reached.
+    readonly property int cardHeight: Math.max(0, Math.min(content.implicitHeight + 16,
+        menu.height - card.restY - card.bottomPad))
+
+    // Each level (a submenu, Back to its parent) starts at its top.
+    onCurrentChanged: scroll.contentY = 0
 
     // The bar's own origin is offset from the screen corner by its margins, so
     // this leaves at most those margins uncovered — far away from the menu.
@@ -112,12 +119,16 @@ PopupWindow {
         }
     }
 
-    // Click-outside dismissal. Stays under the card; clicks on the card's empty
-    // padding are deliberately not treated as "outside".
+    // Click-outside dismissal: any button, and the wheel. Stays under the card;
+    // clicks on the card's empty padding are deliberately not treated as
+    // "outside". With the left button alone, a right click on another tray
+    // icon or a scroll outside the menu did nothing at all.
     MouseArea {
         anchors.fill: parent
         enabled: menu.visible
+        acceptedButtons: Qt.AllButtons
         onClicked: menu.visible = false
+        onWheel: menu.visible = false
     }
 
     Rectangle {
@@ -157,8 +168,13 @@ PopupWindow {
         }
 
         readonly property int edgePad: Theme.isFramed ? (Theme.frameThickness + 6) : 0
+        // Where the card rests (it slides in from 6 px above), and the gap it
+        // keeps from the bottom of the screen: the frame there, else the bar's
+        // own top margin.
+        readonly property real restY: Theme.isFramed ? (Theme.barHeight + 6) : (Theme.barHeight + 4)
+        readonly property int bottomPad: Theme.isFramed ? card.edgePad : Theme.barMarginTop
         x: Math.max(edgePad, Math.min(menu.anchorPos.x, menu.width - width - edgePad))
-        y: (Theme.isFramed ? (Theme.barHeight + 6) : (Theme.barHeight + 4)) + card.slideOffset
+        y: card.restY + card.slideOffset
         width: menu.cardWidth
         height: menu.cardHeight
         opacity: card.revealOpacity
@@ -168,123 +184,52 @@ PopupWindow {
         border.color: Theme.rim
 
         // Presses on the card's own padding (the 8px top margin, the gaps
-        // between rows) must not count as "outside": this no-op area grabs them
-        // before they reach the backstop. Row TapHandlers sit above it.
+        // between rows), a right or middle click on a row, and the wheel over a
+        // menu that does not scroll must not count as "outside": this no-op
+        // area grabs them before they reach the backstop. Row TapHandlers sit
+        // above it.
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onWheel: (wheel) => wheel.accepted = true
         }
 
-        Column {
-            id: content
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+        Flickable {
+            id: scroll
+            anchors.fill: parent
             anchors.topMargin: 8
+            anchors.bottomMargin: 8
             anchors.leftMargin: 1
             anchors.rightMargin: 1
+            clip: true
+            interactive: scroll.contentHeight > scroll.height
+            contentWidth: scroll.width
+            contentHeight: content.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
 
-            Item {
-                id: backRow
-                visible: menu.levels.length > 1
-                width: parent.width
-                height: visible ? 28 : 0
+            Column {
+                id: content
+                width: scroll.width
 
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                    color: backHover.hovered ? Theme.hover : "transparent"
-                }
-
-                Text {
-                    textFormat: Text.PlainText
-                    anchors.left: parent.left
-                    anchors.leftMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "‹  Back"
-                    color: Theme.t3
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.bold: true
-                }
-
-                HoverHandler {
-                    id: backHover
-                }
-
-                TapHandler {
-                    onTapped: menu.pop()
-                }
-            }
-
-            Repeater {
-                model: menu.current ? menu.current.children : null
-
-                delegate: Item {
-                    id: entryRow
-                    required property var modelData
-
-                    width: content.width
-                    height: entryRow.modelData.isSeparator ? 9 : 30
+                Item {
+                    id: backRow
+                    visible: menu.levels.length > 1
+                    width: parent.width
+                    height: visible ? 28 : 0
 
                     Rectangle {
-                        visible: !entryRow.modelData.isSeparator
                         anchors.fill: parent
                         anchors.margins: 4
                         radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                        color: (rowHover.hovered && entryRow.modelData.enabled) ? Theme.hover : "transparent"
-                    }
-
-                    Rectangle {
-                        visible: entryRow.modelData.isSeparator
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        height: 1
-                        color: Theme.l3
+                        color: backHover.hovered ? Theme.hover : "transparent"
                     }
 
                     Text {
                         textFormat: Text.PlainText
-                        visible: !entryRow.modelData.isSeparator
                         anchors.left: parent.left
                         anchors.leftMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        text: entryRow.modelData.checkState !== Qt.Unchecked ? "✔" : ""
-                        color: Theme.accent
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                        font.bold: true
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        visible: !entryRow.modelData.isSeparator
-                        anchors.left: parent.left
-                        anchors.leftMargin: 36
-                        anchors.right: arrowText.left
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: entryRow.modelData.text
-                        elide: Text.ElideRight
-                        maximumLineCount: 1
-                        color: entryRow.modelData.enabled ? Theme.t1 : Theme.t4
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                        font.bold: true
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        id: arrowText
-                        visible: !entryRow.modelData.isSeparator
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: entryRow.modelData.hasChildren ? "❯" : ""
+                        text: "‹  Back"
                         color: Theme.t3
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
@@ -292,24 +237,108 @@ PopupWindow {
                     }
 
                     HoverHandler {
-                        id: rowHover
+                        id: backHover
                     }
 
                     TapHandler {
-                        onTapped: {
-                            var entry = entryRow.modelData;
-                            if (entry.isSeparator || !entry.enabled)
-                                return;
-                            if (entry.hasChildren) {
-                                menu.push(entry);
-                            } else {
-                                // Activate through QsMenuEntry's QML-visible
-                                // `triggered` signal (calling it emits it);
-                                // DBusMenuItem's sendTriggered() is a private
-                                // C++ slot, invisible to QML, so guarding on it
-                                // made every entry click a silent no-op.
-                                entry.triggered();
-                                menu.visible = false;
+                        onTapped: menu.pop()
+                    }
+                }
+
+                Repeater {
+                    model: menu.current ? menu.current.children : null
+
+                    delegate: Item {
+                        id: entryRow
+                        required property var modelData
+
+                        width: content.width
+                        height: entryRow.modelData.isSeparator ? 9 : 30
+
+                        Rectangle {
+                            visible: !entryRow.modelData.isSeparator
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
+                            color: (rowHover.hovered && entryRow.modelData.enabled) ? Theme.hover : "transparent"
+                        }
+
+                        Rectangle {
+                            visible: entryRow.modelData.isSeparator
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            height: 1
+                            color: Theme.l3
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            visible: !entryRow.modelData.isSeparator
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            text: entryRow.modelData.checkState !== Qt.Unchecked ? "✔" : ""
+                            color: Theme.accent
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.bold: true
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            visible: !entryRow.modelData.isSeparator
+                            anchors.left: parent.left
+                            anchors.leftMargin: 36
+                            anchors.right: arrowText.left
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: entryRow.modelData.text
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            color: entryRow.modelData.enabled ? Theme.t1 : Theme.t4
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.bold: true
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            id: arrowText
+                            visible: !entryRow.modelData.isSeparator
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: entryRow.modelData.hasChildren ? "❯" : ""
+                            color: Theme.t3
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.bold: true
+                        }
+
+                        HoverHandler {
+                            id: rowHover
+                        }
+
+                        TapHandler {
+                            onTapped: {
+                                var entry = entryRow.modelData;
+                                if (entry.isSeparator || !entry.enabled)
+                                    return;
+                                if (entry.hasChildren) {
+                                    menu.push(entry);
+                                } else {
+                                    // Activate through QsMenuEntry's QML-visible
+                                    // `triggered` signal (calling it emits it);
+                                    // DBusMenuItem's sendTriggered() is a private
+                                    // C++ slot, invisible to QML, so guarding on it
+                                    // made every entry click a silent no-op.
+                                    entry.triggered();
+                                    menu.visible = false;
+                                }
                             }
                         }
                     }

@@ -94,10 +94,15 @@ PopupWindow {
     implicitWidth: (pop.screenInfo ? pop.screenInfo.width : 1000) - Theme.barMarginSide
     implicitHeight: (pop.screenInfo ? pop.screenInfo.height : 1000) - Theme.barMarginTop
 
+    // Any button, and the wheel, outside the card close it. With the left
+    // button alone, a right or middle click or a scroll there reached neither
+    // the card nor the window under it.
     MouseArea {
         anchors.fill: parent
         enabled: pop.open
+        acceptedButtons: Qt.AllButtons
         onClicked: Popups.close()
+        onWheel: Popups.close()
     }
 
     // As tall as its content, but never past the bottom of the screen: a long
@@ -133,6 +138,14 @@ PopupWindow {
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.curveEffects
             }
+        }
+
+        // What the view lets through (a right or middle click, the wheel over
+        // a view that does not scroll) is not "outside": it stops here.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onWheel: (wheel) => wheel.accepted = true
         }
 
         Flickable {

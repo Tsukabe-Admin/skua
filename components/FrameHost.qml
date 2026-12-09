@@ -103,14 +103,26 @@ Scope {
         onTriggered: root.fadingKind = ""
     }
 
+    // The launcher card takes the lip of its own screen at once (the frame has
+    // one cut-out at the top), so a drawer still showing there goes with no
+    // retract. On any other screen the drawer retracts as usual: the card is
+    // not in its way there.
+    function yieldToLauncher() {
+        if (Launcher.open && Launcher.screenName === root.screenName && root.drawerVis) {
+            closeTimer.stop();
+            root.trackMorph = false;
+            root.dropDrawer();
+        }
+    }
+
     Connections {
         target: Launcher
         function onOpenChanged() {
-            if (Launcher.open && root.drawerVis) {
-                closeTimer.stop();
-                root.trackMorph = false;
-                root.dropDrawer();
-            }
+            root.yieldToLauncher();
+        }
+        // An open launcher asked for on another screen moves there.
+        function onScreenNameChanged() {
+            root.yieldToLauncher();
         }
     }
 
@@ -278,11 +290,16 @@ Scope {
                 frameScope.bottomCutActive ? 1.0 : 0.0,
                 frameScope.bottomCutLeft, frameScope.bottomCutRight, 0.0)
 
-            // Outside-click backdrop dismissal while a drawer is open.
+            // Outside-click backdrop dismissal while a drawer is open: any
+            // button, and the wheel. The whole screen's input comes here then,
+            // so with the left button alone a right or middle click or a scroll
+            // outside reached neither the drawer nor the window under it.
             MouseArea {
                 anchors.fill: parent
                 enabled: root.drawerOpen
+                acceptedButtons: Qt.AllButtons
                 onClicked: Popups.close()
+                onWheel: Popups.close()
             }
 
             // ── Inward cutout bezel shadow (strictly inside viewport hole) ──
@@ -734,9 +751,13 @@ Scope {
                     color: frameScope.matColor
                     clip: true
 
-                    // Absorb unhandled clicks on drawer padding/flanks so they don't hit the backdrop.
+                    // Absorb what the view lets through (a click on its padding,
+                    // a right or middle click, the wheel over a view that does
+                    // not scroll), so it doesn't reach the backdrop and close it.
                     MouseArea {
                         anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                        onWheel: (wheel) => wheel.accepted = true
                     }
 
                     // Taller than the screen allows (a small laptop panel):
