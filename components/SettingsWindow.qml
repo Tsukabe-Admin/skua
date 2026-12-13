@@ -47,8 +47,8 @@ FloatingWindow {
         Keys.onEscapePressed: BarConfig.settingsOpen = false
 
         // Skua's icon and its name, in the face of a product's name
-        // (Theme.nameFamily). At 20 px its capitals are 14 px, half the icon;
-        // they sit a pixel above the middle of their line, hence the offset.
+        // (Theme.nameFamily, Skerrie Round). At 20 px its capitals are 14 px,
+        // half the icon, and sit in the middle of their line.
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 24
@@ -67,7 +67,6 @@ FloatingWindow {
             Text {
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 1
                 text: "Skua"
                 color: Theme.t1
                 font.family: Theme.nameFamily

@@ -378,7 +378,7 @@ matugen/                an optional template, for driving the colours from your 
 screenshots/            pictures for this page
 assets/ascii/           text frames for the ASCII pill and the launcher's empty state
 assets/logo/            the logo: app icon, the bird alone, and the heading for light and dark pages
-assets/fonts/           Skerrie Caps, the typeface of Skua's name in the settings window
+assets/fonts/           Skerrie Round, the typeface of Skua's name in the settings window, and Skerrie Caps
 tests/                  unit tests for the script libraries (node --test tests/)
 tools/ascii/            generator for those frames and for animated ASCII wallpapers (needs node)
 tools/skua-helper/      Skua's helper program, in Rust: night light, clipboard history, Bluetooth pairing
@@ -445,5 +445,5 @@ happy to help with this project or any other; open an issue or say hello. See
 
 ## License
 
-MIT. See `LICENSE`. The typeface in `assets/fonts/`, Skerrie Caps, is under the SIL Open Font License
-1.1; its licence is beside it.
+MIT. See `LICENSE`. The typefaces in `assets/fonts/`, Skerrie Round and Skerrie Caps, are under the SIL
+Open Font License 1.1; their shared licence is beside them.
