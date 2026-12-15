@@ -11,7 +11,9 @@ import "../singletons"
 //
 // The window, the click outside that closes it and the keys are MenuWindow's.
 // Esc goes one level back in a submenu and closes the menu at the top, as the
-// Back row does; Right goes into a submenu and Left back out of it.
+// Back row does; Right goes into a submenu and Left back out of it. In a
+// submenu the Back row is row 0 and the entries follow it, so Up from the
+// first entry (or Home) reaches it and Enter there goes back.
 //
 // Placement: the card is drawn in window coordinates — under the clicked tray
 // icon, with its top just below the bar (`Theme.barHeight`) — instead of being
@@ -67,23 +69,34 @@ MenuWindow {
         // Back on the row the level was opened from.
         for (let i = 0; i < menu.entries.length; i++) {
             if (menu.entries[i] === from)
-                menu.move(i);
+                menu.move(i + menu.lead);
         }
     }
 
-    function usable(index) {
-        const entry = menu.entries[index];
+    // Rows are numbered with the Back row first where there is one: row
+    // `lead` is the first entry.
+    function entryAt(row) {
+        return row < menu.lead ? null : menu.entries[row - menu.lead];
+    }
+
+    function usable(row) {
+        const entry = menu.entryAt(row);
         return !!entry && !entry.isSeparator && entry.enabled;
     }
 
-    count: menu.entries.length
-    selectable: (index) => menu.usable(index)
-    opens: (index) => menu.usable(index) && menu.entries[index].hasChildren
+    lead: menu.nested ? 1 : 0
+    count: menu.entries.length + menu.lead
+    selectable: (row) => row < menu.lead || menu.usable(row)
+    opens: (row) => menu.usable(row) && menu.entryAt(row).hasChildren
     nested: menu.levels.length > 1
-    activate: (index) => {
-        if (!menu.usable(index))
+    activate: (row) => {
+        if (row < menu.lead) {
+            menu.pop();
             return;
-        const entry = menu.entries[index];
+        }
+        if (!menu.usable(row))
+            return;
+        const entry = menu.entryAt(row);
         if (entry.hasChildren) {
             menu.push(entry);
         } else {
@@ -103,20 +116,20 @@ MenuWindow {
     // Worked out from the entries and not from where the rows are: right after
     // a level change the rows exist but are not laid out yet, and the card
     // still has the height of the level it left.
-    reveal: (index) => {
-        const lead = menu.nested ? menu.backHeight : 0;
-        let top = lead;
-        let all = lead;
+    reveal: (row) => {
+        const back = menu.lead * menu.backHeight;
+        let top = back;
+        let all = back;
         for (let i = 0; i < menu.entries.length; i++) {
             const h = menu.entries[i].isSeparator ? menu.separatorHeight : menu.rowHeight;
-            if (i < index)
+            if (i < row - menu.lead)
                 top += h;
             all += h;
         }
         const view = Math.min(all, menu.spanHeight - card.restY - card.bottomPad - 16);
         let y = scroll.contentY;
-        if (top <= lead)
-            y = 0;   // the first row: the Back row above it shows too
+        if (top <= back)
+            y = 0;   // the Back row, or the first entry: the Back row above it shows too
         else if (top < y)
             y = top;
         else if (top + menu.rowHeight > y + view)
@@ -249,7 +262,7 @@ MenuWindow {
                         anchors.fill: parent
                         anchors.margins: 4
                         radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                        color: backHover.hovered ? Theme.hover : "transparent"
+                        color: (menu.lead > 0 && menu.selected === 0) ? Theme.hover : "transparent"
                     }
 
                     Text {
@@ -264,8 +277,13 @@ MenuWindow {
                         font.bold: true
                     }
 
+                    // Not once the row is gone: at the top level row 0 is
+                    // an entry, and this row hiding must not put its light out.
                     HoverHandler {
-                        id: backHover
+                        onHoveredChanged: {
+                            if (menu.lead > 0)
+                                menu.hover(0, hovered);
+                        }
                     }
 
                     TapHandler {
@@ -280,6 +298,8 @@ MenuWindow {
                         id: entryRow
                         required property var modelData
                         required property int index
+                        // Its number among the rows: after the Back row, where there is one.
+                        readonly property int row: entryRow.index + menu.lead
 
                         width: content.width
                         height: entryRow.modelData.isSeparator ? menu.separatorHeight : menu.rowHeight
@@ -289,7 +309,7 @@ MenuWindow {
                             anchors.fill: parent
                             anchors.margins: 4
                             radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                            color: (menu.selected === entryRow.index && entryRow.modelData.enabled) ? Theme.hover : "transparent"
+                            color: (menu.selected === entryRow.row && entryRow.modelData.enabled) ? Theme.hover : "transparent"
                         }
 
                         Rectangle {
@@ -350,13 +370,13 @@ MenuWindow {
 
                         HoverHandler {
                             onHoveredChanged: {
-                                if (!hovered || menu.usable(entryRow.index))
-                                    menu.hover(entryRow.index, hovered);
+                                if (!hovered || menu.usable(entryRow.row))
+                                    menu.hover(entryRow.row, hovered);
                             }
                         }
 
                         TapHandler {
-                            onTapped: menu.activate(entryRow.index)
+                            onTapped: menu.activate(entryRow.row)
                         }
                     }
                 }

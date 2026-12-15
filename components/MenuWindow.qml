@@ -46,8 +46,12 @@ PanelWindow {
     // choosing one does. Up, Down, Home and End then move over the rows that
     // can be chosen (past the last comes the first), Enter and Space choose.
     // `opens` and `nested` are for a menu with levels: Right goes into a row
-    // that opens one, Left goes back out. `reveal` is for a menu that scrolls.
+    // that opens one, Left goes back out. `lead` is how many rows come before
+    // a level's own (its Back row): the arrows reach them, but a level opened
+    // from the keyboard starts on the first row after them. `reveal` is for a
+    // menu that scrolls.
     property int count: 0
+    property int lead: 0
     property var selectable: (index) => true
     property var activate: (index) => {}
     property var opens: (index) => false
@@ -101,8 +105,8 @@ PanelWindow {
     }
 
     function settle() {
-        if (win.pickFirst && win.count > 0)
-            win.move(win.step(-1, 1));
+        if (win.pickFirst && win.count > win.lead)
+            win.move(win.step(win.lead - 1, 1));
     }
 
     onCountChanged: win.settle()
