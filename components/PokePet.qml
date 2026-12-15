@@ -251,11 +251,16 @@ PanelWindow {
             property real lastY: 0
             property real moved: 0
 
+            // The menu opens when the right button is let go on the pet, as the
+            // bar's menus do, and not on the press: a surface that takes the
+            // whole screen must not come up under a button that is still down.
+            onClicked: (mouse) => {
+                if (mouse.button === Qt.RightButton)
+                    petMenu.visible = true;
+            }
             onPressed: (mouse) => {
-                if (mouse.button === Qt.RightButton) {
-                    petMenu.openFor(dragArea);
+                if (mouse.button === Qt.RightButton)
                     return;
-                }
                 // Only a left drag moves the pet. Qt reports button == NoButton on
                 // move events, so motion is gated on `pet.dragging`.
                 pet.dragging = true;
@@ -373,23 +378,25 @@ PanelWindow {
         }
     }
 
-    // Right-click menu (same popup recipe as TrayMenu: backstop + card).
-    PopupWindow {
+    // Right-click menu: a card in a MenuWindow, as the bar's menus are. It
+    // belongs to no bar, so it starts at the screen's own corner, and it is on
+    // the pet's layer: the pet shows above a fullscreen window, and a menu
+    // under that window would hold the keyboard unseen.
+    MenuWindow {
         id: petMenu
 
-        property Item anchorItem: null
-        readonly property point anchorPos: petMenu.anchorItem
-            ? petMenu.anchorItem.mapToItem(null, 0, 0) : Qt.point(0, 0)
+        screenInfo: pet.screen
+        screenCorner: true
+        menuLayer: WlrLayer.Overlay
 
-        function openFor(item) {
-            petMenu.anchorItem = item;
-            petMenu.anchor.window = pet;
-            petMenu.anchor.rect.x = 0;
-            petMenu.anchor.rect.y = 0;
-            petMenu.anchor.rect.width = 1;
-            petMenu.anchor.rect.height = 1;
-            petMenu.visible = true;
-        }
+        readonly property var rows: [
+            { text: "Open PokeToken", action: "open" },
+            { text: "Move to next screen", action: "next" },
+            { text: "Turn off floating pet", action: "off" }
+        ]
+
+        count: petMenu.rows.length
+        activate: (index) => petMenu.trigger(petMenu.rows[index].action)
 
         function trigger(action) {
             switch (action) {
@@ -417,26 +424,12 @@ PanelWindow {
             petMenu.visible = false;
         }
 
-        visible: false
-        grabFocus: false
-        color: "transparent"
-        implicitWidth: (pet.screen ? pet.screen.width : 1000)
-        implicitHeight: (pet.screen ? pet.screen.height : 1000)
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: petMenu.visible
-            onClicked: petMenu.visible = false
-        }
-
         Rectangle {
             id: petCard
-            // This popup is anchored to the screen's top-left corner (the layer
-            // anchor is ignored by niri for a popup under a margins-positioned
-            // panel), so the card is placed from the pet's own screen position:
-            // petX/petY are work-area coordinates, i.e. offset by the bar.
-            x: Math.max(0, Math.min(pet.petX, petMenu.width - width))
-            y: Math.max(0, Math.min(Theme.workAreaTop + pet.petY + pet.size, petMenu.height - height))
+            // Placed from the pet's own screen position: petX/petY are
+            // work-area coordinates, i.e. offset by the bar.
+            x: Math.max(0, Math.min(pet.petX, petMenu.spanWidth - width))
+            y: Math.max(0, Math.min(Theme.workAreaTop + pet.petY + pet.size, petMenu.spanHeight - height))
             width: 220
             height: petContent.implicitHeight + 16
             color: Theme.popBg
@@ -444,8 +437,11 @@ PanelWindow {
             border.width: 1
             border.color: Theme.rim
 
+            // A click on the card that hits no row is not "outside".
             MouseArea {
                 anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onWheel: (wheel) => wheel.accepted = true
             }
 
             Column {
@@ -456,14 +452,12 @@ PanelWindow {
                 anchors.topMargin: 8
 
                 Repeater {
-                    model: [
-                        { text: "Open PokeToken", action: "open" },
-                        { text: "Move to next screen", action: "next" },
-                        { text: "Turn off floating pet", action: "off" }
-                    ]
+                    model: petMenu.rows
 
                     delegate: Item {
+                        id: petRow
                         required property var modelData
+                        required property int index
                         width: petContent.width
                         height: 30
 
@@ -471,7 +465,7 @@ PanelWindow {
                             anchors.fill: parent
                             anchors.margins: 4
                             radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                            color: petRowHover.hovered ? Theme.hover : "transparent"
+                            color: petMenu.selected === petRow.index ? Theme.hover : "transparent"
                         }
 
                         Text {
@@ -487,7 +481,7 @@ PanelWindow {
                         }
 
                         HoverHandler {
-                            id: petRowHover
+                            onHoveredChanged: petMenu.hover(petRow.index, hovered)
                         }
 
                         TapHandler {

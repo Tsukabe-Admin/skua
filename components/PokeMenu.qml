@@ -2,7 +2,8 @@ import QtQuick
 import "../singletons"
 
 // Right-click menu for the PokeToken pill, drawn like TrayMenu.qml: a card in a
-// MenuWindow, which closes it on Esc and on a click outside.
+// MenuWindow, which closes it on Esc and on a click outside and moves over its
+// rows with the arrow keys.
 MenuWindow {
     id: menu
 
@@ -27,6 +28,10 @@ MenuWindow {
               enabled: true, action: "pet" }
         ];
     }
+
+    count: menu.rows.length
+    selectable: (index) => !!menu.rows[index] && menu.rows[index].enabled
+    activate: (index) => menu.trigger(menu.rows[index].action)
 
     function versionText() {
         var v = (Poke.status && Poke.status.version) ? Poke.status.version : "";
@@ -134,6 +139,7 @@ MenuWindow {
                 delegate: Item {
                     id: entryRow
                     required property var modelData
+                    required property int index
 
                     width: content.width
                     height: entryRow.modelData.action === "separator" ? 9 : 30
@@ -143,7 +149,7 @@ MenuWindow {
                         anchors.fill: parent
                         anchors.margins: 4
                         radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                        color: (rowHover.hovered && entryRow.modelData.enabled) ? Theme.hover : "transparent"
+                        color: (menu.selected === entryRow.index && entryRow.modelData.enabled) ? Theme.hover : "transparent"
                     }
 
                     Rectangle {
@@ -175,7 +181,10 @@ MenuWindow {
                     }
 
                     HoverHandler {
-                        id: rowHover
+                        onHoveredChanged: {
+                            if (!hovered || entryRow.modelData.enabled)
+                                menu.hover(entryRow.index, hovered);
+                        }
                     }
 
                     TapHandler {

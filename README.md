@@ -378,8 +378,9 @@ which part of the bar, edit `matugen/palette.json`.
   `SKUA_UPDATES_MOCK=<count>`, `SKUA_CHECKUPDATES_CMD`, `SKUA_WEATHER_MOCK=<json>`, and the
   weather lookup's servers: `SKUA_WEATHER_METEO_URL`, `SKUA_WEATHER_WTTR_BASE`,
   `SKUA_WEATHER_GEO_URL`, `SKUA_WEATHER_GEOCODE_URL`.
-- **Tray menus** close on Esc or a click anywhere else. A submenu opens in place, with a **Back** row;
-  Esc there goes back one level.
+- **Tray menus** close on Esc or a click anywhere else. Up and Down move over the entries, Enter
+  chooses one. A submenu opens in place, with a **Back** row: Right goes in, Left or Esc goes back
+  one level.
 - **ASCII animations:** the settings window's **ASCII** tab (right-click the ASCII pill, or
   `quickshell ipc -c skua call settings ascii`) picks a look, colour, speed, size and brightness for
   an animated ASCII wallpaper and renders it to a GIF that `awww` plays (about 15–45 s; saved in

@@ -9,9 +9,9 @@ import "../singletons"
 // layer-shell panel (this bar) is not one, so the popup silently fails with
 // "popup is not an xdg_popup". Rendering the menu ourselves works everywhere.
 //
-// The window, the click outside that closes it and the Esc key are
-// MenuWindow's. Esc goes one level back in a submenu and closes the menu at
-// the top, as the Back row does.
+// The window, the click outside that closes it and the keys are MenuWindow's.
+// Esc goes one level back in a submenu and closes the menu at the top, as the
+// Back row does; Right goes into a submenu and Left back out of it.
 //
 // Placement: the card is drawn in window coordinates — under the clicked tray
 // icon, with its top just below the bar (`Theme.barHeight`) — instead of being
@@ -27,6 +27,8 @@ MenuWindow {
     // The openers, the tray item's menu first, then each submenu on the way down.
     property var levels: []
     readonly property var current: menu.levels.length > 0 ? menu.levels[menu.levels.length - 1] : null
+    // The entries of the level that is shown, separators among them.
+    readonly property var entries: menu.current ? menu.current.children.values : []
     // The clicked tray icon; the card is positioned relative to it.
     property Item anchorItem: null
 
@@ -59,8 +61,67 @@ MenuWindow {
             return;
         }
         const left = menu.levels[menu.levels.length - 1];
+        const from = left.menu;
         menu.levels = menu.levels.slice(0, -1);
         left.destroy();
+        // Back on the row the level was opened from.
+        for (let i = 0; i < menu.entries.length; i++) {
+            if (menu.entries[i] === from)
+                menu.move(i);
+        }
+    }
+
+    function usable(index) {
+        const entry = menu.entries[index];
+        return !!entry && !entry.isSeparator && entry.enabled;
+    }
+
+    count: menu.entries.length
+    selectable: (index) => menu.usable(index)
+    opens: (index) => menu.usable(index) && menu.entries[index].hasChildren
+    nested: menu.levels.length > 1
+    activate: (index) => {
+        if (!menu.usable(index))
+            return;
+        const entry = menu.entries[index];
+        if (entry.hasChildren) {
+            menu.push(entry);
+        } else {
+            // Activate through QsMenuEntry's QML-visible `triggered` signal
+            // (calling it emits it); DBusMenuItem's sendTriggered() is a
+            // private C++ slot, invisible to QML, so guarding on it made every
+            // entry click a silent no-op.
+            entry.triggered();
+            menu.visible = false;
+        }
+    }
+    // Row heights: for the rows, and for scrolling one into view.
+    readonly property int rowHeight: 30
+    readonly property int separatorHeight: 9
+    readonly property int backHeight: 28
+
+    // Worked out from the entries and not from where the rows are: right after
+    // a level change the rows exist but are not laid out yet, and the card
+    // still has the height of the level it left.
+    reveal: (index) => {
+        const lead = menu.nested ? menu.backHeight : 0;
+        let top = lead;
+        let all = lead;
+        for (let i = 0; i < menu.entries.length; i++) {
+            const h = menu.entries[i].isSeparator ? menu.separatorHeight : menu.rowHeight;
+            if (i < index)
+                top += h;
+            all += h;
+        }
+        const view = Math.min(all, menu.spanHeight - card.restY - card.bottomPad - 16);
+        let y = scroll.contentY;
+        if (top <= lead)
+            y = 0;   // the first row: the Back row above it shows too
+        else if (top < y)
+            y = top;
+        else if (top + menu.rowHeight > y + view)
+            y = top + menu.rowHeight - view;
+        scroll.contentY = Math.max(0, Math.min(y, all - view));
     }
 
     // Deepest first: a submenu is let go before the menu that owns it.
@@ -86,8 +147,12 @@ MenuWindow {
     readonly property int cardHeight: Math.max(0, Math.min(content.implicitHeight + 16,
         menu.spanHeight - card.restY - card.bottomPad))
 
-    // Each level (a submenu, Back to its parent) starts at its top.
-    onCurrentChanged: scroll.contentY = 0
+    // Each level (a submenu, Back to its parent) starts at its top, with no
+    // row lit: a row number means nothing in another level.
+    onCurrentChanged: {
+        scroll.contentY = 0;
+        menu.selected = -1;
+    }
 
     onVisibleChanged: {
         if (!menu.visible)
@@ -178,7 +243,7 @@ MenuWindow {
                     id: backRow
                     visible: menu.levels.length > 1
                     width: parent.width
-                    height: visible ? 28 : 0
+                    height: visible ? menu.backHeight : 0
 
                     Rectangle {
                         anchors.fill: parent
@@ -214,16 +279,17 @@ MenuWindow {
                     delegate: Item {
                         id: entryRow
                         required property var modelData
+                        required property int index
 
                         width: content.width
-                        height: entryRow.modelData.isSeparator ? 9 : 30
+                        height: entryRow.modelData.isSeparator ? menu.separatorHeight : menu.rowHeight
 
                         Rectangle {
                             visible: !entryRow.modelData.isSeparator
                             anchors.fill: parent
                             anchors.margins: 4
                             radius: Theme.isFramed ? Math.max(4, Theme.itemRadius - 4) : 6
-                            color: (rowHover.hovered && entryRow.modelData.enabled) ? Theme.hover : "transparent"
+                            color: (menu.selected === entryRow.index && entryRow.modelData.enabled) ? Theme.hover : "transparent"
                         }
 
                         Rectangle {
@@ -283,26 +349,14 @@ MenuWindow {
                         }
 
                         HoverHandler {
-                            id: rowHover
+                            onHoveredChanged: {
+                                if (!hovered || menu.usable(entryRow.index))
+                                    menu.hover(entryRow.index, hovered);
+                            }
                         }
 
                         TapHandler {
-                            onTapped: {
-                                var entry = entryRow.modelData;
-                                if (entry.isSeparator || !entry.enabled)
-                                    return;
-                                if (entry.hasChildren) {
-                                    menu.push(entry);
-                                } else {
-                                    // Activate through QsMenuEntry's QML-visible
-                                    // `triggered` signal (calling it emits it);
-                                    // DBusMenuItem's sendTriggered() is a private
-                                    // C++ slot, invisible to QML, so guarding on it
-                                    // made every entry click a silent no-op.
-                                    entry.triggered();
-                                    menu.visible = false;
-                                }
-                            }
+                            onTapped: menu.activate(entryRow.index)
                         }
                     }
                 }
