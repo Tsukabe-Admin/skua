@@ -97,7 +97,7 @@ opens and closes the window many times a second.
 (If you already have a `binds { }` block, put those lines inside it instead. Other things a key can call:
 `launcher power`, `launcher close`, `bar calendar`, `bar media`, `bar quickSettings`, `bar notifications`,
 `bar close`, `bar cycleLook`, `bar cycleStyle`, `settings look`, `settings ascii`, `notifications clear`,
-`notifications toggleDnd`, `tern open`.)
+`notifications toggleDnd`, `tern open`, and `bar plugin <id>` for a [plugin](#plugins)'s view.)
 
 Each call prints one line: `ok`, or `refused:` and the reason when it did nothing (`tern open`
 without Tern, `bar media` with no player, a popup asked for under a fullscreen window). `bar cycleLook`
@@ -391,6 +391,81 @@ which part of the bar, edit `matugen/palette.json`.
   [ascii.rest](https://github.com/bas3line/ascii) (MIT) looks. The pill, previews and launcher line work
   out of the box; rendering a wallpaper also needs `node`, `ffmpeg` and a one-time `npm install` in
   `tools/ascii` (the tab says which is missing). See `tools/ascii/README.md`.
+
+## Plugins
+
+A plugin adds one pill to the bar, and can give it a view that opens under it: a card in the Pills
+look, the drawer in the Frame look. Plugins are not part of Skua. Each one is a folder you put in
+`~/.config/skua/plugins/`, and the bar is complete without any. They are for what only your own
+setup has, such as the state of a server of yours.
+
+A plugin is QML that runs inside the bar and can do whatever the bar can: install only one you have
+read, or whose author you trust.
+
+- **Install one:** put its folder in `~/.config/skua/plugins/` and restart the bar (see
+  [If it misbehaves](#if-it-misbehaves); the folder is read once, at start). The folder's name is
+  the pill's id: lower-case letters, digits and hyphens, a letter first, and not the name of a pill
+  or popup the bar has itself (`clock`, `calendar` ...). The pill shows up in the settings window's
+  **Layout** tab with the others, in the right-hand group at first, and can be moved or switched
+  off there.
+- **Remove one:** delete its folder and restart the bar. `bar.json` keeps the pill's place, in case
+  the plugin comes back.
+- **Open its view from a key:** `quickshell ipc -c skua call bar plugin <id>`.
+- **It does not show up:** `quickshell log -c skua | grep plugin` names every plugin that was not
+  loaded, with the file, the line and the reason. The bar goes on without it.
+
+### Writing one
+
+The folder needs one file, `Plugin.qml`. This is all of `~/.config/skua/plugins/hello/Plugin.qml`:
+
+```qml
+import QtQuick
+import qs.singletons    // BarPlugin, and the bar's Theme, Popups, BarConfig ...
+import qs.components    // BarItem, Chip, SwitchRow ...
+
+BarPlugin {
+    name: "Hello"                 // the pill's name on the Layout tab
+
+    pill: Component {             // made once for each screen's bar
+        BarItem {
+            text: "hello"
+            fg: Theme.accent
+        }
+    }
+
+    view: Component {             // optional: opens when the pill is clicked
+        Item {
+            implicitWidth: 240
+            implicitHeight: 80
+
+            Text {
+                anchors.centerIn: parent
+                text: "Hello from a plugin"
+                color: Theme.t1
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+            }
+        }
+    }
+}
+```
+
+| `BarPlugin` property | what it is |
+|---|---|
+| `name` | the pill's name on the Layout tab |
+| `pill` | the pill's content. A `BarItem` gives you `text`, `fg` and the signals `clicked`, `rightClicked`, `middleClicked` and `scrolled`; with a `view`, a click opens and closes it |
+| `view` | what opens under the pill: an `Item` with an implicit width and height. If it has the properties `screenInfo` and `active` (plain ones, not `required`), the bar sets them to the screen it is on and to whether it is open |
+| `available`, `reason` | `available: false` takes the pill off the bar and keeps the view shut; `reason` says why on the Layout tab ("Not set up") |
+| `pluginId` | the folder's name, set by the bar: the pill's id in `bar.json` and for `BarConfig.isHidden(id)` |
+
+Other QML files in the folder are used by their names (`HelloView.qml` is `HelloView {}`). The pill
+is made once per screen, so what all of them share, and the view with them, belongs in one place:
+either inside the `BarPlugin` itself (it takes timers, files and other objects as children) or in a
+singleton of the plugin's own, declared in a `qmldir` file beside it (`singleton HelloState 1.0
+HelloState.qml`) and reached with `import "."` in the files that use it.
+
+`qs.singletons` and `qs.components` are the bar's own parts, not a fixed interface: a plugin that
+uses more of them than the table above names may need a change when Skua does.
 
 ## What's inside
 

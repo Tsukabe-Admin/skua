@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell.Services.SystemTray
 import "../singletons"
 
-// All the bar's pills, their layout rows, and group islands for one screen.
+// All the bar's pills and those of the plugins, their layout rows, and group
+// islands for one screen.
 // Owned inside ScreenBarShell so timers, sockets, and pill objects stay alive
 // when hot-swapping between Pills and Frame hosts.
 //
@@ -262,9 +263,67 @@ Item {
                 cycleSide: () => BarConfig.cycleTernPillSide()
             }
         }
+
+        // One pill for each plugin (singletons/Plugins.qml), holding what the
+        // plugin gives as its `pill`. A click opens the plugin's view, if it
+        // has one, as a click on the media pill opens the player.
+        Repeater {
+            id: pluginPills
+
+            // Inside a Pill the name `content` is the Pill's own (what it
+            // holds), not this bar: the delegate reads the screen from here.
+            readonly property string screenName: content.screenName
+
+            model: Plugins.loaded
+            onItemAdded: content.pluginPillChanges += 1
+            onItemRemoved: content.pluginPillChanges += 1
+
+            Pill {
+                id: pluginPill
+
+                required property var modelData
+                readonly property string pluginId: pluginPill.modelData.pluginId
+
+                visible: pluginPill.modelData.available && pluginItem.item !== null
+
+                Loader {
+                    id: pluginItem
+                    sourceComponent: pluginPill.modelData.pill
+                }
+
+                Connections {
+                    target: pluginItem.item
+                    ignoreUnknownSignals: true
+
+                    function onClicked() {
+                        if (pluginPill.modelData.view !== null)
+                            Popups.toggle(pluginPill.pluginId, pluginPills.screenName);
+                    }
+                }
+            }
+        }
     }
 
-    readonly property var pills: ({
+    // Goes up with every plugin pill the Repeater makes or removes, which is
+    // what tells `pills` to look again (its `count` is the model's from the
+    // start, before the pills exist).
+    property int pluginPillChanges: 0
+
+    readonly property var pills: {
+        const all = Object.assign({}, content.builtinPills);
+        content.pluginPillChanges;
+        for (let i = 0; i < pluginPills.count; i++) {
+            const pill = pluginPills.itemAt(i);
+            if (pill)
+                all[pill.pluginId] = pill;
+        }
+        return all;
+    }
+    // Once the Repeater is done, not after each pill: it stacks every new pill
+    // behind the one before, which must still be beside it in pillStore then.
+    onPillsChanged: Qt.callLater(content.applyLayout)
+
+    readonly property var builtinPills: ({
         launcher: launcherPill, workspaces: workspacesPill, title: titlePill, clock: clockPill,
         weather: weatherPill, media: mediaPill, poke: pokePill, updates: updatesPill,
         resources: resourcesPill, network: networkPill, ascii: asciiPill, volume: volumePill, mic: micPill,
@@ -287,6 +346,9 @@ Item {
         }
         if (name === "notifications")
             return systemPill;
+        // A plugin's view opens under the plugin's pill.
+        if (Plugins.byId(name) !== null)
+            return content.pills[name] || null;
         return null;
     }
 

@@ -7,8 +7,18 @@ import { test } from "node:test";
 // functions, no exports. Drop that line and it is ordinary JavaScript.
 const source = readFileSync(new URL("../singletons/folderpath.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
-const { resolve, parent, join, toUrl, visibleFolders, startCandidates } = new Function(
-    `${source}\nreturn { resolve, parent, join, toUrl, visibleFolders, startCandidates };`)();
+const { resolve, parent, join, toUrl, fileUrl, visibleFolders, startCandidates } = new Function(
+    `${source}\nreturn { resolve, parent, join, toUrl, fileUrl, visibleFolders, startCandidates };`)();
+
+test("a file's URL decodes, once, to its path, whatever the names hold", () => {
+    for (const path of ["/home/u/.config/skua/plugins/hello/Plugin.qml", "/home/a#1/x y/100%/what?/Plugin.qml", "/home/ü/Plugin.qml"]) {
+        const url = fileUrl(path);
+        assert.ok(url.startsWith("file:///"));
+        assert.equal(decodeURIComponent(url.slice("file://".length)), path);
+    }
+    // The folder model's URL is for the folder model: read once, it names another file.
+    assert.notEqual(decodeURIComponent(toUrl("/home/a#1/Plugin.qml").slice("file://".length)), "/home/a#1/Plugin.qml");
+});
 
 const HOME = "/home/u";
 const HERE = "/home/u/Pictures";

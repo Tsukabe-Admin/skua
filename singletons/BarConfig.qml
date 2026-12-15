@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "looks.js" as LooksLib
+import "pilllayout.js" as PillLayout
 
 // Bar preferences, persisted to ~/.config/skua/bar.json: the order of the pills in the
 // bar's three groups ("left", "center", "right") and which of them are hidden.
@@ -16,14 +17,26 @@ Singleton {
     // The three groups, left to right on screen.
     readonly property var sides: ["left", "center", "right"]
 
+    // The pills that are part of the bar, and the pills its plugins add
+    // (singletons/Plugins.qml tells setExtraPills): [{ id, name }].
+    property var extraPills: []
     // Every pill the bar has. A pill is known here under the same id it uses in
-    // BarContent.pills; anything else in bar.json is ignored.
-    readonly property var pillIds: ["launcher", "workspaces", "title", "clock", "weather", "media",
+    // BarContent.pills. Any other id in bar.json is not shown and keeps its
+    // place in the file: it may be a plugin's that is not there this time
+    // (`parked`, pilllayout.js).
+    readonly property var pillIds: root.builtinPillIds.concat(root.extraPills.map((p) => p.id))
+    readonly property var builtinPillIds: ["launcher", "workspaces", "title", "clock", "weather", "media",
         "poke", "updates", "resources", "network", "ascii", "volume", "mic", "keyboard", "battery", "tray",
         "tools", "system", "tern"]
 
     // Display names for the settings page.
-    readonly property var pillNames: ({
+    readonly property var pillNames: {
+        const names = Object.assign({}, root.builtinPillNames);
+        for (let i = 0; i < root.extraPills.length; i++)
+            names[root.extraPills[i].id] = root.extraPills[i].name;
+        return names;
+    }
+    readonly property var builtinPillNames: ({
         launcher: "Launcher", workspaces: "Workspaces", title: "Window title", clock: "Clock",
         weather: "Weather", media: "Media", poke: "PokeToken", updates: "System updates",
         resources: "CPU & memory", network: "Network", ascii: "ASCII animation", volume: "Volume", mic: "Microphone",
@@ -32,8 +45,14 @@ Singleton {
     })
 
     // The order the bar ships with — also what "Reset layout" restores. A pill
-    // added to the bar in future lands in the group it appears in here.
+    // added to the bar in future lands in the group it appears in here; a
+    // plugin's pill, after the network pill.
     readonly property var defaultLayout: ({
+        left: root.builtinLayout.left,
+        center: root.builtinLayout.center,
+        right: PillLayout.insertAfter(root.builtinLayout.right, "network", root.extraPills.map((p) => p.id))
+    })
+    readonly property var builtinLayout: ({
         left: ["launcher", "workspaces", "title"],
         center: ["clock", "weather", "media"],
         right: ["poke", "updates", "resources", "network", "ascii", "volume", "mic", "keyboard", "battery",
@@ -44,6 +63,9 @@ Singleton {
     property var layout: root.normalize(null, "")
     // Pills that keep their slot in the layout but are not shown on the bar.
     property var hidden: []
+    // Ids bar.json names that the bar has no pill for, with where they stood
+    // (pilllayout.js). Not in `layout` or `hidden`; written back by save().
+    property var parked: []
     // True once bar.json has been read — or its absence established. Pills that
     // pause their polling while hidden must wait for it: until the file lands,
     // `hidden` is the empty default and a hidden pill would poll once.
@@ -143,8 +165,39 @@ Singleton {
         return "";
     }
 
+    // Also true for a parked id that bar.json has switched off, so that a
+    // plugin knows before its pill is in the layout.
     function isHidden(id) {
-        return root.hidden.indexOf(id) !== -1;
+        return root.hidden.indexOf(id) !== -1 || root.parked.some((p) => p.id === id && p.hidden);
+    }
+
+    // The pills the plugins add, from Plugins: [{ id, name }]. One that is
+    // parked goes back where bar.json had it, any other to its default place,
+    // and a pill that is no longer there is parked. Nothing is saved: a start
+    // does not rewrite bar.json.
+    function setExtraPills(pills) {
+        const extras = [];
+        for (let i = 0; i < pills.length; i++) {
+            const id = pills[i].id;
+            if (PillLayout.validId(id) && root.builtinPillIds.indexOf(id) === -1
+                    && !extras.some((p) => p.id === id))
+                extras.push({ id: id, name: String(pills[i].name || id) });
+        }
+        const known = root.builtinPillIds.concat(extras.map((p) => p.id));
+        const parked = root.parked.concat(PillLayout.park(root.layout, root.hidden, known, root.sides));
+        const next = PillLayout.adopt(root.layout, root.hidden, parked, known, root.sides);
+        const hidden = next.hidden.filter((id) => known.indexOf(id) !== -1);
+
+        if (JSON.stringify(extras) !== JSON.stringify(root.extraPills))
+            root.extraPills = extras;
+        // `hidden` before `parked`: a pill that is switched off is in one of
+        // the two at every moment, so isHidden never says "shown" in between.
+        if (JSON.stringify(hidden) !== JSON.stringify(root.hidden))
+            root.hidden = hidden;
+        root.parked = next.parked;
+        const layout = root.normalize(next.layout, "");
+        if (JSON.stringify(layout) !== JSON.stringify(root.layout))
+            root.layout = layout;
     }
 
     // Show or hide one pill in place; its slot in the layout is kept.
@@ -201,6 +254,7 @@ Singleton {
     function resetLayout() {
         root.layout = root.normalize(root.defaultLayout, "");
         root.hidden = [];
+        root.parked = [];
         root.save();
     }
 
@@ -283,8 +337,8 @@ Singleton {
 
     function save() {
         file.setText(JSON.stringify({
-            layout: root.layout,
-            hidden: root.hidden,
+            layout: PillLayout.withParked(root.layout, root.parked, root.sides),
+            hidden: PillLayout.hiddenWithParked(root.hidden, root.parked),
             nightLight: root.nightLight,
             weatherFahrenheit: root.weatherFahrenheit,
             doNotDisturb: root.doNotDisturb,
@@ -377,6 +431,7 @@ Singleton {
             root.hidden = (Array.isArray(o.hidden) ? o.hidden : [])
                 .filter((id, i, a) => root.pillIds.indexOf(id) !== -1 && a.indexOf(id) === i);
             root.layout = root.normalize(o.layout, o.ternPillSide);
+            root.parked = PillLayout.park(o.layout, o.hidden, root.pillIds, root.sides);
             root.nightLight = o.nightLight === true;
             root.weatherFahrenheit = o.weatherFahrenheit === true;
             root.doNotDisturb = o.doNotDisturb === true;

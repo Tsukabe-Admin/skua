@@ -69,6 +69,12 @@ function toUrl(path) {
         .join("/");
 }
 
+// The URL of a file for Qt to load (Qt.createComponent, a Loader's source):
+// each name encoded once. FolderListModel alone needs toUrl's double encoding.
+function fileUrl(path) {
+    return "file://" + String(path).split("/").map(encodeURIComponent).join("/");
+}
+
 // The names a folder listing shows: no "." or "..", no hidden dot-folders,
 // sorted by name with upper and lower case mixed together.
 function visibleFolders(names) {

@@ -62,4 +62,13 @@ PanelWindow {
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("notifications") : null
     }
+    // And one card for each plugin that has a view.
+    Variants {
+        model: Plugins.withView
+
+        PluginPopup {
+            screenInfo: bar.screenInfo
+            anchorItem: bar.barContent ? bar.barContent.anchorForPopup(modelData.pluginId) : null
+        }
+    }
 }

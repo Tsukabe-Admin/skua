@@ -24,4 +24,6 @@ singleton WifiNetworks 1.0 WifiNetworks.qml
 singleton Looks 1.0 Looks.qml
 singleton SkuaHelper 1.0 SkuaHelper.qml
 singleton ClipboardHistory 1.0 ClipboardHistory.qml
+singleton Plugins 1.0 Plugins.qml
+BarPlugin 1.0 BarPlugin.qml
 HelperJob 1.0 HelperJob.qml

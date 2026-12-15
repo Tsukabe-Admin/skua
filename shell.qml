@@ -134,7 +134,7 @@ ShellRoot {
         }
     }
 
-    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|cycleLook|cycleStyle|close>
+    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|plugin ID|cycleLook|cycleStyle|close>
     IpcHandler {
         target: "bar"
 
@@ -152,6 +152,19 @@ ShellRoot {
 
         function notifications(): string {
             return shell.reply(Popups.toggle("notifications", Popups.focusedScreenName()));
+        }
+
+        // A plugin's view, by the plugin's id (its folder name in
+        // ~/.config/skua/plugins). A plugin that is not available has nothing
+        // to show, so its view stays shut; one that was open when that
+        // happened can still be closed.
+        function plugin(id: string): string {
+            const refusal = Plugins.refusal(id);
+            if (refusal === "")
+                return shell.reply(Popups.toggle(id, Popups.focusedScreenName()));
+            if (Popups.open === id && Plugins.byId(id) !== null)
+                Popups.close();
+            return shell.reply(refusal);
         }
 
         // Answers with the look it switched to ("pills" or "frame").
@@ -202,6 +215,7 @@ ShellRoot {
         Brightness.available;
         Weather.wanted;
         Updates.wanted;
+        Plugins.scanned;
         Notifications.dnd;
         NetStatus.ipShown;
         ClipboardHistory.active;

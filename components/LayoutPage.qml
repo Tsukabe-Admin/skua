@@ -53,6 +53,11 @@ Item {
             why.tray = "Empty";
         if (!Tern.installed)
             why.tern = "Not installed";
+        for (let i = 0; i < Plugins.loaded.length; i++) {
+            const plugin = Plugins.loaded[i];
+            if (!plugin.available)
+                why[plugin.pluginId] = plugin.reason || "Not available";
+        }
         return why;
     }
 

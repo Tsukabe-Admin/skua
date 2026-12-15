@@ -619,7 +619,14 @@ Scope {
                 case "media": return mediaLoader.item;
                 case "quick": return quickLoader.item;
                 case "notifications": return notifyLoader.item;
-                default: return null;
+                default:
+                    // A plugin's view: its slot is the one of that kind.
+                    for (let i = 0; i < pluginSlots.count; i++) {
+                        const candidate = pluginSlots.itemAt(i);
+                        if (candidate && candidate.kind === root.displayKind)
+                            return candidate.item;
+                    }
+                    return null;
                 }
             }
 
@@ -832,6 +839,30 @@ Scope {
                                     NotificationsView {
                                         screenInfo: root.screenInfo
                                         active: root.drawerOpen && root.displayKind === "notifications"
+                                    }
+                                }
+                            }
+
+                            // One slot for each plugin that has a view; its
+                            // kind is the plugin's id.
+                            Repeater {
+                                id: pluginSlots
+
+                                model: Plugins.withView
+
+                                DrawerSlot {
+                                    id: pluginSlot
+
+                                    required property var modelData
+
+                                    kind: pluginSlot.modelData.pluginId
+                                    host: root
+                                    sourceComponent: Component {
+                                        PluginView {
+                                            plugin: pluginSlot.modelData
+                                            screenInfo: root.screenInfo
+                                            viewOpen: root.drawerOpen && root.displayKind === pluginSlot.kind
+                                        }
                                     }
                                 }
                             }
