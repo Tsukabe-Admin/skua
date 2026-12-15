@@ -135,7 +135,9 @@ combination was not tested.
 Hyprland does not repeat a bind while its key is held unless you ask it to, so nothing like niri's
 `repeat=false` is needed. The launcher card asks for its own blur (ext-background-effect), so no
 layer rule is needed either. On Hyprland, Lock uses `hyprlock` and Log out uses `hyprshutdown` when
-they are installed. The `?` button and the launch animation are niri only.
+they are installed. The `?` button and the launch animation are niri only. Hyprland fades in the
+launcher and, in the Pills look, the card under a pill with its own `fadeLayersIn` animation; if
+they feel slow to appear, that is the one to make faster.
 
 ### Other programs it uses
 
@@ -169,7 +171,7 @@ bind to a key. The change applies at once, on every screen, and is saved in
 `~/.config/skua/bar.json`.
 
 - **Pills** (the default): floating pills under an 8 px gap, with each popup as a card under
-  its pill.
+  its pill; Esc or a click outside closes one.
 - **Frame**: a border around the whole screen. The bar is its top edge. The calendar, media,
   quick settings and notification popups, and the launcher, become drawers that grow out of that
   edge under their pill and retract into it; Esc or a click outside closes one. The volume and
@@ -316,9 +318,10 @@ which part of the bar, edit `matugen/palette.json`.
   in `~/.local/state/skua/launcher.json`). The ⏻ button opens the power actions; Log out, Reboot and
   Power off need a second Enter (or click) within 3 seconds. Holding Enter down does not count, and
   moving the selection or typing cancels it.
-- **Quick settings:** the sliders button in the right-hand pill. In the Frame look its drawer takes
-  the keyboard: Tab moves through the tiles, sliders and rows, Space or Enter presses one, Left
-  and Right move a slider, Delete is a row's **Forget**. **Calendar:** click the clock.
+- **Quick settings:** the sliders button in the right-hand pill. While it is open it has the
+  keyboard: Tab moves through the tiles, sliders and rows, Space or Enter presses one, Left
+  and Right move a slider, Delete is a row's **Forget**, Esc closes it. **Calendar:** click the
+  clock.
 - **Wi-Fi:** in quick settings, the networks around are listed while the card is open (the radio only
   scans then). Click one to connect; one that needs a password asks for it in a small window under the
   bar (**Show** reveals what you typed), and asks again if it was wrong. Click the connected one to

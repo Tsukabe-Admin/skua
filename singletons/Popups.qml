@@ -148,8 +148,9 @@ Singleton {
                 root.close();
         }
         // A window that opens under an open popup would get no keys: a Frame
-        // drawer keeps the keyboard (Exclusive) and the whole screen's input,
-        // so even the first click on the window would only close the drawer.
+        // drawer or a Pills card keeps the keyboard (Exclusive) and the whole
+        // screen's input, so even the first click on the window would only
+        // close it.
         // So a new window closes the popup, whatever opened it: a pill, a
         // keybind, a tray icon or another program.
         function onWindowsChanged() {

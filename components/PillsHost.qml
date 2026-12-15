@@ -48,22 +48,18 @@ PanelWindow {
 
     // The popups this bar can own (Popups decides which is open, and where).
     CalendarPopup {
-        barWindow: bar
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("calendar") : null
     }
     MediaPopup {
-        barWindow: bar
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("media") : null
     }
     QuickSettings {
-        barWindow: bar
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("quick") : null
     }
     NotificationCenter {
-        barWindow: bar
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("notifications") : null
     }

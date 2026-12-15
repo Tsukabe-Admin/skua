@@ -1,17 +1,23 @@
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import "../singletons"
 import "../singletons/follow.js" as Follow
 
-// Floating PopupWindow wrapper used by the Pills look. Provides the
-// click-outside backstop, exact pill-anchored positioning, and smooth 0.97->1.0
-// fade+scale motion on both open and close. The surface covers the screen, so
-// it takes input only while the card is open: during the closing fade a click
-// goes straight to the window under it.
-PopupWindow {
+// The card under a pill in the Pills look. Provides the click-outside
+// backstop, exact pill-anchored positioning, and smooth 0.97->1.0 fade+scale
+// motion on both open and close.
+//
+// A layer surface of its own, as the launcher is, and not a popup of the bar:
+// a popup of a layer surface gets no keys (one that asks for them cannot be
+// attached to it), so Esc and Tab went to the window underneath. It covers the
+// bar's own area of the screen, from the bar's top-left corner down and to the
+// right, so the card is placed in the bar's coordinates. It takes input only
+// while the card is open: during the closing fade a click goes straight to the
+// window under it.
+PanelWindow {
     id: pop
 
-    property var barWindow: null
     property var screenInfo: null
     property Item anchorItem: null
     property string alignMode: "right" // "center" | "right"
@@ -21,6 +27,10 @@ PopupWindow {
 
     property bool shown: false
     property real savedX: 0
+
+    // The surface's size, known before the compositor has given it one.
+    readonly property real spanWidth: (pop.screenInfo ? pop.screenInfo.width : 1000) - Theme.barMarginSide
+    readonly property real spanHeight: (pop.screenInfo ? pop.screenInfo.height : 1000) - Theme.barMarginTop
 
     readonly property bool hasAnchor: pop.anchorItem !== null && pop.anchorItem.visible
     // Follows the pill while the card is open (follow.js): a neighbour that
@@ -36,17 +46,20 @@ PopupWindow {
         const w = slot.children.length > 0 ? slot.children[0].implicitWidth : 320;
         if (pop.alignMode === "center") {
             return pop.hasAnchor
-                ? Math.max(0, Math.min(pop.anchorPos.x + pop.anchorItem.width / 2 - w / 2, pop.width - w))
-                : Math.max(0, Math.round((pop.width - w) / 2));
+                ? Math.max(0, Math.min(pop.anchorPos.x + pop.anchorItem.width / 2 - w / 2, pop.spanWidth - w))
+                : Math.max(0, Math.round((pop.spanWidth - w) / 2));
         }
         return pop.hasAnchor
-            ? Math.max(0, Math.min(pop.anchorPos.x + pop.anchorItem.width - w, pop.width - w))
-            : Math.max(0, pop.width - w);
+            ? Math.max(0, Math.min(pop.anchorPos.x + pop.anchorItem.width - w, pop.spanWidth - w))
+            : Math.max(0, pop.spanWidth - w);
     }
 
     function show() {
         closeTimer.stop();
         pop.savedX = pop.computedX;
+        // Each opening starts with no control picked: the first Tab goes to
+        // the first one, not to where the keyboard was left last time.
+        rest.focus = true;
         pop.shown = true;
     }
 
@@ -83,84 +96,108 @@ PopupWindow {
     }
     mask: pop.open ? null : noInput
 
+    screen: pop.screenInfo
     visible: pop.shown && pop.screenInfo !== null
-    anchor.window: pop.barWindow
-    anchor.rect.x: 0
-    anchor.rect.y: 0
-    anchor.rect.width: 1
-    anchor.rect.height: 1
-    grabFocus: false
     color: "transparent"
-    implicitWidth: (pop.screenInfo ? pop.screenInfo.width : 1000) - Theme.barMarginSide
-    implicitHeight: (pop.screenInfo ? pop.screenInfo.height : 1000) - Theme.barMarginTop
-
-    // Any button, and the wheel, outside the card close it. With the left
-    // button alone, a right or middle click or a scroll there reached neither
-    // the card nor the window under it.
-    MouseArea {
-        anchors.fill: parent
-        enabled: pop.open
-        acceptedButtons: Qt.AllButtons
-        onClicked: Popups.close()
-        onWheel: Popups.close()
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
     }
+    margins {
+        top: Theme.barMarginTop
+        left: Theme.barMarginSide
+    }
+    exclusionMode: ExclusionMode.Ignore
+    // The bar's layer, above the bar because it is shown later, and below the
+    // toasts and the volume pop-up as the card always was.
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "skua-popup"
+    // Exclusive, like the Frame's drawers: a card opened from a keybind (or a
+    // click on its pill) has to hear Esc without first being clicked. Given
+    // back the moment it starts to close.
+    WlrLayershell.keyboardFocus: pop.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // As tall as its content, but never past the bottom of the screen: a long
     // list (quick settings after "Show N more") scrolls inside the card, so
     // what is below it can still be reached.
     readonly property real contentHeight: slot.children.length > 0 ? slot.children[0].implicitHeight : 120
 
-    Rectangle {
-        id: card
-        width: slot.children.length > 0 ? slot.children[0].implicitWidth : 320
-        height: Math.min(pop.contentHeight, pop.height - card.y - Theme.barMarginTop)
-        x: pop.open ? pop.computedX : pop.savedX
-        y: Theme.barHeight + 4
-        radius: Theme.radiusCard
-        color: Theme.popBg
-        border.width: 1
-        border.color: Theme.rim
-        transformOrigin: Item.Top
-        opacity: pop.open ? 1 : 0
-        scale: pop.open ? 1.0 : 0.97
+    FocusScope {
+        anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: Popups.close()
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.motionFast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveEffects
-            }
+        // Where the keyboard is while no control has it.
+        Item {
+            id: rest
+            focus: true
         }
 
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.motionFast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveEffects
-            }
-        }
-
-        // What the view lets through (a right or middle click, the wheel over
-        // a view that does not scroll) is not "outside": it stops here.
+        // Any button, and the wheel, outside the card close it. With the left
+        // button alone, a right or middle click or a scroll there reached neither
+        // the card nor the window under it.
         MouseArea {
             anchors.fill: parent
+            enabled: pop.open
             acceptedButtons: Qt.AllButtons
-            onWheel: (wheel) => wheel.accepted = true
+            onClicked: Popups.close()
+            onWheel: Popups.close()
         }
 
-        Flickable {
-            id: scroll
-            anchors.fill: parent
-            clip: true
-            interactive: contentHeight > height
-            contentWidth: width
-            contentHeight: pop.contentHeight
-            boundsBehavior: Flickable.StopAtBounds
+        Rectangle {
+            id: card
+            width: slot.children.length > 0 ? slot.children[0].implicitWidth : 320
+            height: Math.min(pop.contentHeight, pop.spanHeight - card.y - Theme.barMarginTop)
+            x: pop.open ? pop.computedX : pop.savedX
+            y: Theme.barHeight + 4
+            radius: Theme.radiusCard
+            color: Theme.popBg
+            border.width: 1
+            border.color: Theme.rim
+            transformOrigin: Item.Top
+            opacity: pop.open ? 1 : 0
+            scale: pop.open ? 1.0 : 0.97
 
-            Item {
-                id: slot
-                width: scroll.width
-                height: pop.contentHeight
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.motionFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveEffects
+                }
+            }
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.motionFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveEffects
+                }
+            }
+
+            // What the view lets through (a right or middle click, the wheel over
+            // a view that does not scroll) is not "outside": it stops here.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onWheel: (wheel) => wheel.accepted = true
+            }
+
+            Flickable {
+                id: scroll
+                anchors.fill: parent
+                clip: true
+                interactive: contentHeight > height
+                contentWidth: width
+                contentHeight: pop.contentHeight
+                boundsBehavior: Flickable.StopAtBounds
+
+                Item {
+                    id: slot
+                    width: scroll.width
+                    height: pop.contentHeight
+                }
             }
         }
     }
