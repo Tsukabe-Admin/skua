@@ -16,7 +16,6 @@ Scope {
 
     property var screenInfo: null
     property BarContent barContent: null
-    readonly property var panelWindow: frameWin
 
     readonly property string screenName: root.screenInfo ? root.screenInfo.name : ""
     // Out of sight under a fullscreen window.

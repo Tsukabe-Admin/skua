@@ -114,6 +114,8 @@ Singleton {
             return "a fullscreen window covers " + screenName;
         if (Launcher.open)
             Launcher.close();
+        if (root.menu)
+            root.menu.visible = false;
         root.screenName = screenName;
         root.open = name;
         return "";
@@ -121,6 +123,30 @@ Singleton {
 
     function close() {
         root.open = "";
+        if (root.menu)
+            root.menu.visible = false;
+    }
+
+    // The right-click menu that is open (a MenuWindow), or null. A menu has
+    // the keyboard and the whole screen's clicks, as a popup has: whatever
+    // closes a popup closes it, and the two are never open together.
+    property var menu: null
+    readonly property string menuScreenName: (root.menu && root.menu.screenInfo) ? root.menu.screenInfo.name : ""
+    // The screen of whichever is open, or "".
+    readonly property string busyScreenName: root.open !== "" ? root.screenName : root.menuScreenName
+
+    function menuShown(menu) {
+        root.open = "";
+        if (Launcher.open)
+            Launcher.close();
+        if (root.menu && root.menu !== menu)
+            root.menu.visible = false;
+        root.menu = menu;
+    }
+
+    function menuHidden(menu) {
+        if (root.menu === menu)
+            root.menu = null;
     }
 
     Connections {
@@ -138,19 +164,19 @@ Singleton {
         // The signal's own value, not Compositor.isOutputCovered(): that reads
         // fullscreenOutputs, which may not have caught up yet here.
         function onFullscreenChanged(output, isFullscreen) {
-            if (isFullscreen && !Compositor.overviewOpen && root.open !== "" && root.screenName === output)
+            if (isFullscreen && !Compositor.overviewOpen && root.busyScreenName !== "" && root.busyScreenName === output)
                 root.close();
         }
         // A popup opened in niri's overview over a fullscreen window would be
         // hidden beneath it once the overview closes.
         function onOverviewOpenChanged() {
-            if (root.open !== "" && Compositor.isOutputCovered(root.screenName))
+            if (root.busyScreenName !== "" && Compositor.isOutputCovered(root.busyScreenName))
                 root.close();
         }
         // A window that opens under an open popup would get no keys: a Frame
-        // drawer or a Pills card keeps the keyboard (Exclusive) and the whole
-        // screen's input, so even the first click on the window would only
-        // close it.
+        // drawer, a Pills card or a menu keeps the keyboard (Exclusive) and
+        // the whole screen's input, so even the first click on the window
+        // would only close it.
         // So a new window closes the popup, whatever opened it: a pill, a
         // keybind, a tray icon or another program.
         function onWindowsChanged() {
@@ -162,7 +188,7 @@ Singleton {
                     appeared = true;
             }
             root.windowIds = ids;
-            if (appeared && root.open !== "")
+            if (appeared)
                 root.close();
         }
     }

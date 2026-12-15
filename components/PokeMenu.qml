@@ -1,20 +1,15 @@
 import QtQuick
-import Quickshell
 import "../singletons"
 
-// Right-click menu for the PokeToken pill, rendered like TrayMenu.qml: the popup
-// window covers the screen anchored at the bar's top-left corner, only the card is
-// interactive, and clicks on the backstop dismiss it (a layer-shell panel cannot
-// host an xdg_popup, so Qt's own grab does not work here).
-PopupWindow {
+// Right-click menu for the PokeToken pill, drawn like TrayMenu.qml: a card in a
+// MenuWindow, which closes it on Esc and on a click outside.
+MenuWindow {
     id: menu
 
-    property var barWindow: null
-    property var screenInfo: null
     property Item anchorItem: null
 
-    // Card anchor coordinates relative to `barWindow`'s top-left corner (matching
-    // TrayMenu and PopoutPopupHost).
+    // Where the card goes, in the coordinates of the window the bar is in
+    // (matching TrayMenu and PopoutPopupHost).
     property real anchorX: 0
     property real anchorY: 0
 
@@ -46,13 +41,6 @@ PopupWindow {
 
     function openFor(item) {
         menu.anchorItem = item;
-        if (menu.barWindow) {
-            menu.anchor.window = menu.barWindow;
-            menu.anchor.rect.x = 0;
-            menu.anchor.rect.y = 0;
-            menu.anchor.rect.width = 1;
-            menu.anchor.rect.height = 1;
-        }
         menu.visible = true;
     }
 
@@ -74,28 +62,8 @@ PopupWindow {
         menu.visible = false;
     }
 
-    visible: false
-    grabFocus: false
-    color: "transparent"
-
-    Connections {
-        target: BarConfig
-        function onLookChanged() {
-            menu.visible = false;
-        }
-    }
-
     readonly property int cardWidth: 260
     readonly property int cardHeight: content.implicitHeight + 16
-
-    implicitWidth: (menu.screenInfo ? menu.screenInfo.width : 1000) - Theme.barMarginSide
-    implicitHeight: (menu.screenInfo ? menu.screenInfo.height : 1000) - Theme.barMarginTop
-
-    MouseArea {
-        anchors.fill: parent
-        enabled: menu.visible
-        onClicked: menu.visible = false
-    }
 
     Rectangle {
         id: card
@@ -134,8 +102,8 @@ PopupWindow {
         }
 
         readonly property int edgePad: Theme.isFramed ? (Theme.frameThickness + 6) : 0
-        x: Math.max(edgePad, Math.min(menu.anchorX, menu.width - width - edgePad))
-        y: Math.max(0, Math.min(menu.anchorY, menu.height - height)) + card.slideOffset
+        x: Math.max(edgePad, Math.min(menu.anchorX, menu.spanWidth - width - edgePad))
+        y: Math.max(0, Math.min(menu.anchorY, menu.spanHeight - height)) + card.slideOffset
         width: menu.cardWidth
         height: menu.cardHeight
         opacity: card.revealOpacity
@@ -144,8 +112,11 @@ PopupWindow {
         border.width: 1
         border.color: Theme.rim
 
+        // A click on the card that hits no row is not "outside".
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onWheel: (wheel) => wheel.accepted = true
         }
 
         Column {

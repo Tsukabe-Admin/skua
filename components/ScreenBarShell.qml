@@ -14,12 +14,9 @@ Scope {
         id: barContentItem
         screenInfo: shell.modelData
         screenName: shell.modelData.name
-        hostWindow: hostLoader.item ? hostLoader.item.panelWindow : null
 
         onPokeMenuRequested: (item) => {
             const p = item.mapToItem(null, 0, 0);
-            pokeMenu.barWindow = barContentItem.hostWindow;
-            pokeMenu.screenInfo = shell.modelData;
             pokeMenu.anchorX = p.x;
             pokeMenu.anchorY = Theme.isFramed
                 ? (Theme.barHeight + 6)
@@ -63,6 +60,7 @@ Scope {
     // Right-click menu for the PokeToken pill (a sibling window, like TrayMenu).
     PokeMenu {
         id: pokeMenu
+        screenInfo: shell.modelData
     }
 
     // The morph overlay exists only while it is explicitly enabled, so the

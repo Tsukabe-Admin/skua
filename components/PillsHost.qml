@@ -12,7 +12,6 @@ PanelWindow {
 
     property var screenInfo: null
     property BarContent barContent: null
-    readonly property var panelWindow: bar
 
     screen: bar.screenInfo
     anchors {

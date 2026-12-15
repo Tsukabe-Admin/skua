@@ -15,7 +15,6 @@ Item {
 
     required property var screenInfo
     required property string screenName
-    property var hostWindow: null
 
     signal pokeMenuRequested(Item anchorItem)
     signal ternLaunchRequested(Item anchorItem)
@@ -202,7 +201,6 @@ Item {
             id: trayPill
             visible: SystemTray.items.values.length > 0
             Tray {
-                barWindow: content.hostWindow
                 screenInfo: content.screenInfo
             }
         }

@@ -4,15 +4,14 @@ import "../singletons"
 
 // StatusNotifier icons. Left click activates (for an item that is only a menu,
 // it opens the menu), right click opens the item's DBusMenu in TrayMenu.qml (a
-// QML popup — Qt platform menus cannot attach to layer-shell panels on Wayland).
+// menu drawn in QML — Qt platform menus cannot attach to layer-shell panels on
+// Wayland).
 Row {
     id: root
     spacing: 4
     height: Theme.pillHeight - 2 * Theme.pillPadding
 
-    // The bar panel this tray lives in, plus its screen — TrayMenu needs both to
-    // cover the screen for click-outside dismissal.
-    property var barWindow: null
+    // The screen this tray's bar is on: where TrayMenu opens.
     property var screenInfo: null
 
     Repeater {
@@ -64,7 +63,6 @@ Row {
 
     TrayMenu {
         id: rootMenu
-        barWindow: root.barWindow
         screenInfo: root.screenInfo
     }
 }

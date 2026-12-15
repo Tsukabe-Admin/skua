@@ -9,12 +9,9 @@ import "../singletons"
 // layer-shell panel (this bar) is not one, so the popup silently fails with
 // "popup is not an xdg_popup". Rendering the menu ourselves works everywhere.
 //
-// Dismissal: `grabFocus: true` (Qt's own popup grab, which dismisses on
-// click-outside) needs the same xdg_popup parent and fails on this bar, so the
-// menu catches outside clicks itself: the popup window covers the whole screen
-// anchored to the bar's top-left corner, and only the card is interactive —
-// a click anywhere else lands on the backstop MouseArea and closes the menu.
-// (One surface, so there is no stacking to fight with the bar or the windows.)
+// The window, the click outside that closes it and the Esc key are
+// MenuWindow's. Esc goes one level back in a submenu and closes the menu at
+// the top, as the Back row does.
 //
 // Placement: the card is drawn in window coordinates — under the clicked tray
 // icon, with its top just below the bar (`Theme.barHeight`) — instead of being
@@ -24,16 +21,12 @@ import "../singletons"
 // QsMenuOpener: Quickshell frees a menu, and every entry in it, as soon as
 // its last opener lets go, so a single opener moved from a menu to one of its
 // submenus freed that submenu's own entry on the way and showed it empty.
-PopupWindow {
+MenuWindow {
     id: menu
 
     // The openers, the tray item's menu first, then each submenu on the way down.
     property var levels: []
     readonly property var current: menu.levels.length > 0 ? menu.levels[menu.levels.length - 1] : null
-    // The bar panel this menu belongs to, and the screen it lives on (set by
-    // Tray.qml). The window anchor is what keeps the popup on the right output.
-    property var barWindow: null
-    property var screenInfo: null
     // The clicked tray icon; the card is positioned relative to it.
     property Item anchorItem: null
 
@@ -53,16 +46,6 @@ PopupWindow {
         menu.closeLevels();
         menu.push(handle);
         menu.anchorItem = item;
-        // Anchor the popup to the bar's top-left corner: window coordinates are
-        // then the only coordinate space involved, and one surface covers the
-        // whole screen for click-outside dismissal.
-        if (menu.barWindow) {
-            menu.anchor.window = menu.barWindow;
-            menu.anchor.rect.x = 0;
-            menu.anchor.rect.y = 0;
-            menu.anchor.rect.width = 1;
-            menu.anchor.rect.height = 1;
-        }
         menu.visible = true;
     }
 
@@ -88,47 +71,27 @@ PopupWindow {
             old[i].destroy();
     }
 
-    visible: false
-    grabFocus: false
-    color: "transparent"
+    back: () => menu.pop()
+
+    // The icon's program has gone: its menu goes too.
+    onAnchorItemChanged: {
+        if (!menu.anchorItem)
+            menu.visible = false;
+    }
 
     readonly property int cardWidth: 280
     // As tall as its entries, but never past the bottom of the screen: a longer
     // menu (a clipboard manager's history, a crowded Wi-Fi list) scrolls inside
     // the card, so its last entries can still be reached.
     readonly property int cardHeight: Math.max(0, Math.min(content.implicitHeight + 16,
-        menu.height - card.restY - card.bottomPad))
+        menu.spanHeight - card.restY - card.bottomPad))
 
     // Each level (a submenu, Back to its parent) starts at its top.
     onCurrentChanged: scroll.contentY = 0
 
-    // The bar's own origin is offset from the screen corner by its margins, so
-    // this leaves at most those margins uncovered — far away from the menu.
-    implicitWidth: (menu.screenInfo ? menu.screenInfo.width : 1000) - Theme.barMarginSide
-    implicitHeight: (menu.screenInfo ? menu.screenInfo.height : 1000) - Theme.barMarginTop
-
     onVisibleChanged: {
         if (!menu.visible)
             menu.closeLevels();
-    }
-
-    Connections {
-        target: BarConfig
-        function onLookChanged() {
-            menu.visible = false;
-        }
-    }
-
-    // Click-outside dismissal: any button, and the wheel. Stays under the card;
-    // clicks on the card's empty padding are deliberately not treated as
-    // "outside". With the left button alone, a right click on another tray
-    // icon or a scroll outside the menu did nothing at all.
-    MouseArea {
-        anchors.fill: parent
-        enabled: menu.visible
-        acceptedButtons: Qt.AllButtons
-        onClicked: menu.visible = false
-        onWheel: menu.visible = false
     }
 
     Rectangle {
@@ -173,7 +136,7 @@ PopupWindow {
         // own top margin.
         readonly property real restY: Theme.isFramed ? (Theme.barHeight + 6) : (Theme.barHeight + 4)
         readonly property int bottomPad: Theme.isFramed ? card.edgePad : Theme.barMarginTop
-        x: Math.max(edgePad, Math.min(menu.anchorPos.x, menu.width - width - edgePad))
+        x: Math.max(edgePad, Math.min(menu.anchorPos.x, menu.spanWidth - width - edgePad))
         y: card.restY + card.slideOffset
         width: menu.cardWidth
         height: menu.cardHeight
@@ -186,7 +149,7 @@ PopupWindow {
         // Presses on the card's own padding (the 8px top margin, the gaps
         // between rows), a right or middle click on a row, and the wheel over a
         // menu that does not scroll must not count as "outside": this no-op
-        // area grabs them before they reach the backstop. Row TapHandlers sit
+        // area grabs them before they reach MenuWindow's. Row TapHandlers sit
         // above it.
         MouseArea {
             anchors.fill: parent
