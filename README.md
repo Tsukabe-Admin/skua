@@ -36,7 +36,7 @@ are stand-ins.)
   power actions, in a card that drops out of the launcher pill
 - Quick settings: Wi-Fi (pick a network, type its password), Bluetooth (find, pair, connect and forget
   devices), Do Not Disturb, night light, keep awake, microphone mute, the sound output and input, screen
-  brightness and microphone input volume sliders, and power profile
+  brightness, sound volume and microphone input volume sliders, and power profile
 - Notifications: pop-ups in the top-right corner, and every notification kept under the bell, with
   Do Not Disturb — the bar is your notification daemon, so swaync, mako or dunst are not needed
 - A month calendar and a five-day weather forecast under the clock and weather pills
@@ -96,12 +96,13 @@ opens and closes the window many times a second.
 
 (If you already have a `binds { }` block, put those lines inside it instead. Other things a key can call:
 `launcher power`, `launcher close`, `bar calendar`, `bar media`, `bar quickSettings`, `bar notifications`,
-`bar close`, `bar cycleLook`, `settings look`, `settings ascii`, `notifications clear`,
+`bar close`, `bar cycleLook`, `bar cycleStyle`, `settings look`, `settings ascii`, `notifications clear`,
 `notifications toggleDnd`, `tern open`.)
 
 Each call prints one line: `ok`, or `refused:` and the reason when it did nothing (`tern open`
 without Tern, `bar media` with no player, a popup asked for under a fullscreen window). `bar cycleLook`
-prints the look it switched to. `quickshell ipc call` exits 0 either way, so a script reads that line.
+prints the look it switched to, and `bar cycleStyle` the style. `quickshell ipc call` exits 0 either
+way, so a script reads that line.
 
 The bar is also your notification daemon: take swaync, mako or dunst out of your autostart. While one
 of them runs, the bar logs two warnings about it and takes over the moment it exits.
@@ -191,6 +192,22 @@ The Look tab has five settings for Frame, and **Reset Frame** puts them back:
                  "motionProfile": "expressive", "frameDepth": "subtle" }
 ```
 
+### Style
+
+A style is how the tiles, buttons and lists of the drawers and the settings window are drawn. It is
+a choice of its own, under the two look cards in the **Look** tab, and it goes with either look:
+
+- **Skua** (the default): flat, with hairlines, and an accent tint on what is on.
+- **Tiira**: tiles, buttons and cards stand on their surface, with a light top edge and a shadow
+  under them, and sliders and switches run in tracks pressed into it. In Frame, the two groups of
+  buttons on the bar get a plate under them.
+
+A style does not change the bar's pills, the popup cards or the frame, nor any Frame setting:
+**Reset Frame** leaves it alone. It has no colours of its own either: it takes them from the
+wallpaper or the preset, and picks every text colour so that it reads on them.
+`quickshell ipc -c skua call bar cycleStyle` switches it; it is saved as `"style": "skua"` or
+`"tiira"` in `bar.json`, and a file without that line means Skua.
+
 Things to know:
 
 - The frame takes its thickness from every edge, so windows get that much smaller.
@@ -267,7 +284,11 @@ which part of the bar, edit `matugen/palette.json`.
 - **Crowded rows:** in Pills a row with four or more visible pills merges into one continuous
   island (`pillMergeThreshold` in `singletons/Looks.qml`). Set it to 5 to keep more capsules separate.
 - **Rearrange the bar:** open the settings page — the gear in the tools pill, a right-click on the
-  launcher, or Mod+B — then drag a pill to another group or click it to show/hide it. Every change
+  launcher, or Mod+B — then drag a pill to another group or click it to show/hide it. A pill that is
+  switched on but not on the bar right now says why after its name ("No player", "No battery",
+  "Not set up"). **Reset layout** also shows every hidden pill again, so it asks for a second
+  click. In the settings window Tab moves through the controls, Space or Enter presses one, and
+  Left and Right move a slider. Every change
   lands in `~/.config/skua/bar.json`, and the page applies to all screens at once. Right-clicking the Tern pill
   still hops it straight to the next group. Any other key can call the same thing:
   `quickshell ipc -c skua call settings toggle` (also `open` / `close`). You can edit `bar.json` by
@@ -295,7 +316,9 @@ which part of the bar, edit `matugen/palette.json`.
   in `~/.local/state/skua/launcher.json`). The ⏻ button opens the power actions; Log out, Reboot and
   Power off need a second Enter (or click) within 3 seconds. Holding Enter down does not count, and
   moving the selection or typing cancels it.
-- **Quick settings:** the sliders button in the right-hand pill. **Calendar:** click the clock.
+- **Quick settings:** the sliders button in the right-hand pill. In the Frame look its drawer takes
+  the keyboard: Tab moves through the tiles, sliders and rows, Space or Enter presses one, Left
+  and Right move a slider, Delete is a row's **Forget**. **Calendar:** click the clock.
 - **Wi-Fi:** in quick settings, the networks around are listed while the card is open (the radio only
   scans then). Click one to connect; one that needs a password asks for it in a small window under the
   bar (**Show** reveals what you typed), and asks again if it was wrong. Click the connected one to

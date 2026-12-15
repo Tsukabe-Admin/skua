@@ -134,7 +134,7 @@ ShellRoot {
         }
     }
 
-    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|cycleLook|close>
+    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|cycleLook|cycleStyle|close>
     IpcHandler {
         target: "bar"
 
@@ -157,6 +157,11 @@ ShellRoot {
         // Answers with the look it switched to ("pills" or "frame").
         function cycleLook(): string {
             return BarConfig.cycleLook();
+        }
+
+        // Answers with the style it switched to ("skua" or "tiira").
+        function cycleStyle(): string {
+            return BarConfig.cycleStyle();
         }
 
         function close(): string {

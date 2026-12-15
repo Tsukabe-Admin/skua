@@ -22,15 +22,18 @@ Singleton {
         return device.deviceName || device.name || device.address;
     }
 
-    // Paired devices, connected first, then by name; at most six.
+    // Paired devices, connected first, then by name. The card shows six of
+    // them until "Show N more" is clicked (pairedExpanded); closing the card
+    // folds the list again.
     readonly property var paired: {
         if (!root.adapter)
             return [];
         const list = root.adapter.devices.values.filter((d) => d.paired);
         list.sort((a, b) => (Number(b.connected) - Number(a.connected))
             || root.label(a).localeCompare(root.label(b)));
-        return list.slice(0, 6);
+        return list;
     }
+    property bool pairedExpanded: false
     readonly property int connectedCount: root.paired.filter((d) => d.connected).length
 
     // ── Searching ──────────────────────────────────────────────────────────
@@ -205,6 +208,8 @@ Singleton {
         function onOpenChanged() {
             if (Popups.open !== "quick" && root.searching)
                 root.search(false);
+            if (Popups.open !== "quick")
+                root.pairedExpanded = false;
         }
     }
 

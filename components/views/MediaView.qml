@@ -170,7 +170,7 @@ Item {
                     text: (view.player && view.player.trackAlbum) ? view.player.trackAlbum : ""
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }
@@ -209,7 +209,7 @@ Item {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: view.formatTime(seekSlider.shownValue)
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }
@@ -219,7 +219,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: view.formatTime(view.trackLen)
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }

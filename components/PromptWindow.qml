@@ -155,7 +155,7 @@ PanelWindow {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: win.codeNote
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 1
             }

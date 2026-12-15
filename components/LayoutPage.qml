@@ -1,4 +1,9 @@
 import QtQuick
+import Quickshell
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+import Quickshell.Services.SystemTray
+import Quickshell.Services.UPower
 import "../singletons"
 
 // The bar's layout editor, as the "Layout" tab: one column per group, with every
@@ -18,6 +23,38 @@ Item {
     property point dragPos
 
     readonly property var columns: [leftCol, centerCol, rightCol]
+
+    // Why a pill that is switched on is not on the bar right now, by pill id;
+    // no entry while it is there. A row shows it after the pill's name, because
+    // the switch alone would read as "this is on the bar". These are the
+    // conditions BarContent.qml, Microphone.qml, KeyboardPill.qml and
+    // Battery.qml hide the pills by; the window title comes and goes with the
+    // focused window and needs no word.
+    readonly property bool hasBattery: String(Quickshell.env("SKUA_BATTERY_MOCK") || "") !== ""
+        || (UPower.displayDevice !== null && UPower.displayDevice.ready && UPower.displayDevice.isPresent
+            && (UPower.displayDevice.isLaptopBattery || UPower.displayDevice.powerSupply))
+    readonly property var reasons: {
+        const why = {};
+        if (!Weather.available)
+            why.weather = "No data yet";
+        if (Popups.pickPlayer(Mpris.players.values || []) === null)
+            why.media = "No player";
+        if (!Poke.available)
+            why.poke = Tern.installed ? "Not running" : "Needs Tern";
+        if (!Updates.available)
+            why.updates = Updates.supported ? "Up to date" : "Needs pacman";
+        if (!(Pipewire.defaultAudioSource && Pipewire.defaultAudioSource.audio))
+            why.mic = "No microphone";
+        if (!(Compositor.keyboardLayouts.length > 0 && Compositor.shortKeyboardLayout !== ""))
+            why.keyboard = "No layouts";
+        if (!page.hasBattery)
+            why.battery = "No battery";
+        if (SystemTray.items.values.length === 0)
+            why.tray = "Empty";
+        if (!Tern.installed)
+            why.tern = "Not installed";
+        return why;
+    }
 
     function beginDrag(id) {
         page.dragId = id;
@@ -66,7 +103,7 @@ Item {
             text: "Bar layout"
             color: Theme.t1
             font.family: Theme.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: Theme.fontSizeHead
             font.bold: true
         }
 
@@ -79,13 +116,29 @@ Item {
         }
     }
 
+    // Reset also switches every hidden pill back on, and nothing undoes it: it
+    // asks for a second press within three seconds, as Forget does in the
+    // quick settings.
     Chip {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.rightMargin: 24
         anchors.topMargin: 20
-        text: "Reset layout"
-        onClicked: BarConfig.resetLayout()
+        text: resetArm.running ? "Reset and show all?" : "Reset layout"
+        armed: resetArm.running
+        onClicked: {
+            if (resetArm.running) {
+                resetArm.stop();
+                BarConfig.resetLayout();
+            } else {
+                resetArm.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: resetArm
+        interval: 3000
     }
 
     Row {
@@ -134,8 +187,8 @@ Item {
         id: ghost
         visible: page.dragId !== ""
         width: leftCol.width
-        height: 32
-        radius: Theme.isFramed ? Theme.itemRadius : Theme.pillRadius
+        height: leftCol.rowHeight
+        radius: Theme.raised ? Theme.radiusControl : Theme.isFramed ? Theme.itemRadius : Theme.pillRadius
         color: Theme.popBg
         border.width: 1
         border.color: Theme.accent

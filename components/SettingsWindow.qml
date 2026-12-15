@@ -14,6 +14,8 @@ import "../singletons"
 //   ASCII      the animated ASCII wallpaper and the bar's ASCII pill — opened
 //              by right-clicking the pill or `qs ipc call settings ascii`
 //
+// Tab moves through a page's controls (Space or Enter presses, Left and Right
+// move a slider); the wallpaper and ASCII grids are picked with the pointer.
 // Closed with Esc or the window's own close button. Only the visible tab is
 // built, so the wallpaper grid does not decode thumbnails while you are looking
 // at the layout.
@@ -47,8 +49,9 @@ FloatingWindow {
         Keys.onEscapePressed: BarConfig.settingsOpen = false
 
         // Skua's icon and its name, in the face of a product's name
-        // (Theme.nameFamily, Skerrie Round). At 20 px its capitals are 14 px,
-        // half the icon, and sit in the middle of their line.
+        // (Theme.nameFamily, Skerrie Round), at Skerrie's size for a name: at
+        // 24 px its capitals are 17 px, about half the icon, and sit in the
+        // middle of their line.
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 24
@@ -57,10 +60,10 @@ FloatingWindow {
 
             Image {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                height: 28
+                width: 32
+                height: 32
                 // Drawn at twice the size, so it stays sharp on a scaled screen.
-                sourceSize: Qt.size(56, 56)
+                sourceSize: Qt.size(64, 64)
                 source: Qt.resolvedUrl("../assets/logo/skua-icon.svg")
             }
 
@@ -70,8 +73,19 @@ FloatingWindow {
                 text: "Skua"
                 color: Theme.t1
                 font.family: Theme.nameFamily
-                font.pixelSize: 20
+                font.pixelSize: 24
             }
+        }
+
+        // In a raised style the tabs run in a track pressed into the window.
+        Rectangle {
+            visible: Theme.raised
+            anchors.fill: tabs
+            anchors.margins: -4
+            radius: 12
+            color: Theme.well
+            border.width: 1
+            border.color: Theme.rim
         }
 
         Row {

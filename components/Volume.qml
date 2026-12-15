@@ -16,10 +16,16 @@ BarItem {
         objects: root.sink ? [root.sink] : []
     }
 
-    text: root.muted ? "󰝟 Muted"
+    // Nothing to play through: "—" in the faint colour, as the Tern pill writes
+    // a count it cannot know, instead of a "0%" that looks like a real level.
+    readonly property bool available: root.sink !== null && root.sink !== undefined
+        && root.sink.audio !== null && root.sink.audio !== undefined
+
+    text: !root.available ? "󰝟 —"
+        : root.muted ? "󰝟 Muted"
         : (root.vol < 0.34 ? "󰕿" : root.vol < 0.67 ? "󰖀" : "󰕾")
           + " " + Math.round(root.vol * 100) + "%"
-    fg: root.muted ? Theme.t3 : Theme.t1
+    fg: (!root.available || root.muted) ? Theme.t3 : Theme.t1
 
     onClicked: {
         if (root.sink && root.sink.audio)

@@ -67,7 +67,7 @@ Rectangle {
                     ? (card.notification.appName || "Notification") + "  ·  " + Notifications.timeOf(card.notification) : ""
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 2
             }
@@ -124,7 +124,7 @@ Rectangle {
         IconButton {
             id: closeButton
             text: "\uf00d"
-            fg: Theme.t3
+            fg: Theme.textFaint
             action: () => card.closeClicked()
         }
     }

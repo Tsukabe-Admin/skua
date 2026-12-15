@@ -10,27 +10,68 @@ import ".."
 // Quick settings body (tiles, sliders, audio devices, power profile, Wi-Fi,
 // Bluetooth, links), shared between classic popup and Frame morphing drawer.
 // Quick settings: Wi-Fi, Bluetooth, Do Not Disturb, night light, keep awake and
-// microphone tiles, screen brightness and microphone input volume sliders, the
-// sound output and input devices (when there is more than one to choose
-// from), the power profile, Wi-Fi networks (connect, with a password when one
-// is needed; forget; see WifiNetworks), Bluetooth devices (find new ones,
-// pair, connect/disconnect, forget; see BluetoothDevices) and links to the
-// full settings apps.
+// microphone tiles, screen brightness, sound volume and microphone input
+// volume sliders, the sound output and input devices (when there is more than
+// one to choose from), the power profile, Wi-Fi networks (connect, with a
+// password when one is needed; forget; see WifiNetworks), Bluetooth devices
+// (find new ones, pair, connect/disconnect, forget; see BluetoothDevices) and
+// links to the full settings apps.
 // A tile or slider whose hardware/service is missing is hidden; night light
-// without skua-helper says what to install.
+// without skua-helper says what it needs, and the volume says so when there is
+// nothing to play through.
+// Everything that is read is Theme.fontSize; the heading is Theme.fontSizeHead.
+// Tab moves through the tiles, sliders, rows and buttons (in the Frame look,
+// whose drawer holds the keyboard); Space or Enter presses, Left and Right
+// move a slider.
 Item {
     id: view
 
     property var screenInfo: null
     property bool active: false
 
+    // ── The keyboard in the device lists ─────────────────────────────────
+    // A list here makes all its rows anew when a device joins or leaves it (and
+    // when "Show N more" opens it), and the row that held the keyboard goes
+    // with the rest. Each row says what it stands for in `rowKey`; the view
+    // keeps the key of the focused row, and a new row with that key takes the
+    // keyboard back (reclaim). While the key is a list's, that list's rows also
+    // keep their places, as they do under the pointer (HeldList).
+    property string keyRow: ""
+    readonly property Item focusItem: view.Window.activeFocusItem
+
+    onFocusItemChanged: {
+        const f = view.focusItem;
+        if (f && f.rowKey !== undefined)
+            view.keyRow = f.rowKey;
+        else if (f && f.activeFocusOnTab)
+            view.keyRow = "";
+        // Else the focus fell back to the drawer because a row was remade: the
+        // key stays, for the new row.
+    }
+
+    onActiveChanged: {
+        if (!view.active)
+            view.keyRow = "";
+    }
+
+    function reclaim(row) {
+        if (view.keyRow !== "" && row.rowKey === view.keyRow)
+            row.forceActiveFocus(Qt.TabFocusReason);
+    }
+
     readonly property var mic: Pipewire.defaultAudioSource
     readonly property bool hasMic: view.mic !== null && view.mic.audio !== null
     readonly property real micVol: view.hasMic ? view.mic.audio.volume : 0
     readonly property bool micMuted: view.hasMic ? view.mic.audio.muted : false
 
+    // Where sound goes now: what the volume slider sets.
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property bool hasSink: view.sink !== null && view.sink.audio !== null
+    readonly property real sinkVol: view.hasSink ? view.sink.audio.volume : 0
+    readonly property bool sinkMuted: view.hasSink ? view.sink.audio.muted : false
+
     PwObjectTracker {
-        objects: view.mic ? [view.mic] : []
+        objects: [view.sink, view.mic].filter((node) => node !== null && node !== undefined)
     }
 
     // Sound devices (not the apps' streams): where sound goes, and where it
@@ -59,8 +100,8 @@ Item {
         return glyphs[Math.max(0, level)] + "  " + n.name;
     }
 
-    implicitWidth: 340
-    implicitHeight: col.implicitHeight + 24
+    implicitWidth: 408
+    implicitHeight: col.implicitHeight + 32
     width: view.implicitWidth
     height: view.implicitHeight
 
@@ -70,10 +111,19 @@ Item {
 
     Column {
         id: col
-        x: 12
-        y: 12
-        width: view.implicitWidth - 24
+        x: 16
+        y: 16
+        width: view.implicitWidth - 32
         spacing: 12
+
+        Text {
+            textFormat: Text.PlainText
+            text: "Quick settings"
+            color: Theme.t1
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeHead
+            font.bold: true
+        }
 
         Grid {
             columns: 2
@@ -107,13 +157,19 @@ Item {
                 onClicked: Notifications.toggleDnd()
             }
 
+            // Lit from the setting, not from the screens being warm yet: while
+            // the helper starts, or a screen is still waiting, the tile says so
+            // instead of reading "Off", where a second click would turn the
+            // setting off again.
             QsTile {
                 enabled: NightLight.available
                 glyph: "\uf186"
                 title: "Night light"
-                subtitle: !NightLight.available ? "Install skua-helper"
-                    : NightLight.active ? NightLight.temperature + " K" : NightLight.problem !== "" ? NightLight.problem : "Off"
-                on: NightLight.active
+                subtitle: !NightLight.available ? "Needs skua-helper"
+                    : NightLight.active ? NightLight.temperature + " K"
+                    : NightLight.problem !== "" ? NightLight.problem
+                    : NightLight.on ? "Starting…" : "Off"
+                on: NightLight.available && NightLight.on
                 onClicked: NightLight.toggle()
             }
 
@@ -138,123 +194,74 @@ Item {
             }
         }
 
+        // The levels. A slider stops at 100%, unless the level is already
+        // above it (set in pavucontrol): then it reaches that far, so a click
+        // on it never cuts a boosted level back by itself.
         Column {
-            visible: Brightness.available
             width: parent.width
-            spacing: 4
+            spacing: 8
 
-            Row {
-                width: parent.width
-                spacing: 10
+            SectionLabel {
+                text: Brightness.available ? "Display and sound" : "Sound"
+            }
 
-                Text {
-                    textFormat: Text.PlainText
-                    id: brIcon
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 20
-                    horizontalAlignment: Text.AlignHCenter
-                    text: brSlider.shownValue < 0.34 ? "󰃞" : brSlider.shownValue < 0.67 ? "󰃟" : "󰃠"
-                    color: Theme.t2
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize + 2
+            LevelRow {
+                id: brightness
+                visible: Brightness.available
+                name: "Brightness"
+                from: 0.01
+                to: 1.0
+                value: Brightness.value
+                valueText: Math.round(brightness.shown * 100) + "%"
+                onCommitted: (val) => Brightness.set(val)
+            }
+
+            LevelRow {
+                id: volume
+                name: "Volume"
+                missing: view.hasSink ? "" : "No output device"
+                quiet: view.sinkMuted
+                to: Math.max(1.0, view.sinkVol)
+                value: view.sinkVol
+                valueText: view.sinkMuted ? "Muted" : Math.round(volume.shown * 100) + "%"
+                onCommitted: (val) => {
+                    if (view.hasSink)
+                        view.sink.audio.volume = val;
                 }
-
-                SettingsSlider {
-                    id: brSlider
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - brIcon.width - brLabel.width - 20
-                    from: 0.01
-                    to: 1.0
-                    stepSize: 0.01
-                    value: Brightness.value
-                    onCommitted: (val) => Brightness.set(val)
-                }
-
-                Text {
-                    textFormat: Text.PlainText
-                    id: brLabel
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 40
-                    horizontalAlignment: Text.AlignRight
-                    text: Math.round(brSlider.shownValue * 100) + "%"
-                    color: Theme.t2
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 1
+                onNameTapped: {
+                    if (view.hasSink)
+                        view.sink.audio.muted = !view.sink.audio.muted;
                 }
             }
-        }
 
-        Column {
-            visible: view.hasMic
-            width: parent.width
-            spacing: 4
-
-            Row {
-                width: parent.width
-                spacing: 10
-
-                Text {
-                    textFormat: Text.PlainText
-                    id: micIcon
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 20
-                    horizontalAlignment: Text.AlignHCenter
-                    text: view.micMuted ? "󰍭" : "󰍬"
-                    color: view.micMuted ? Theme.t3 : Theme.t2
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize + 2
-
-                    TapHandler {
-                        onTapped: {
-                            if (view.hasMic)
-                                view.mic.audio.muted = !view.mic.audio.muted;
-                        }
-                    }
+            LevelRow {
+                id: microphone
+                visible: view.hasMic
+                name: "Microphone"
+                quiet: view.micMuted
+                to: Math.max(1.0, view.micVol)
+                value: view.micVol
+                valueText: view.micMuted ? "Muted" : Math.round(microphone.shown * 100) + "%"
+                onCommitted: (val) => {
+                    if (view.hasMic)
+                        view.mic.audio.volume = val;
                 }
-
-                SettingsSlider {
-                    id: micSlider
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - micIcon.width - micLabel.width - 20
-                    from: 0
-                    to: 1.0
-                    stepSize: 0.01
-                    value: view.micVol
-                    onCommitted: (val) => {
-                        if (view.hasMic)
-                            view.mic.audio.volume = val;
-                    }
-                }
-
-                Text {
-                    textFormat: Text.PlainText
-                    id: micLabel
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 40
-                    horizontalAlignment: Text.AlignRight
-                    text: view.micMuted ? "Mute" : Math.round(micSlider.shownValue * 100) + "%"
-                    color: view.micMuted ? Theme.t3 : Theme.t2
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 1
+                onNameTapped: {
+                    if (view.hasMic)
+                        view.mic.audio.muted = !view.mic.audio.muted;
                 }
             }
         }
 
         // A click makes the device the one in use: Pipewire moves the
         // sound there, and the volume pill and sliders follow it.
-        Column {
+        GroupCard {
             visible: view.sinks.length > 1 || view.sources.length > 1
-            width: parent.width
-            spacing: 2
 
-            Text {
-                textFormat: Text.PlainText
+            SectionLabel {
                 visible: view.sinks.length > 1
                 bottomPadding: 4
                 text: "Output"
-                color: Theme.t3
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 2
             }
 
             Repeater {
@@ -263,23 +270,21 @@ Item {
                 DeviceRow {
                     id: sinkRow
                     required property var modelData
+                    readonly property string rowKey: "out " + view.nodeLabel(sinkRow.modelData)
 
+                    Component.onCompleted: view.reclaim(sinkRow)
                     label: view.nodeLabel(sinkRow.modelData)
                     status: sinkRow.modelData === Pipewire.defaultAudioSink ? "In use" : ""
-                    statusColor: Theme.accent
+                    statusColor: Theme.accentText
                     onTapped: Pipewire.preferredDefaultAudioSink = sinkRow.modelData
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            SectionLabel {
                 visible: view.sources.length > 1
                 topPadding: view.sinks.length > 1 ? 8 : 0
                 bottomPadding: 4
                 text: "Input"
-                color: Theme.t3
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 2
             }
 
             Repeater {
@@ -288,10 +293,12 @@ Item {
                 DeviceRow {
                     id: sourceRow
                     required property var modelData
+                    readonly property string rowKey: "in " + view.nodeLabel(sourceRow.modelData)
 
+                    Component.onCompleted: view.reclaim(sourceRow)
                     label: view.nodeLabel(sourceRow.modelData)
                     status: sourceRow.modelData === Pipewire.defaultAudioSource ? "In use" : ""
-                    statusColor: Theme.accent
+                    statusColor: Theme.accentText
                     onTapped: Pipewire.preferredDefaultAudioSource = sourceRow.modelData
                 }
             }
@@ -300,18 +307,14 @@ Item {
         Column {
             visible: Programs.has("power-profiles")
             width: parent.width
-            spacing: 6
+            spacing: 8
 
-            Text {
-                textFormat: Text.PlainText
+            SectionLabel {
                 text: "Power profile"
-                color: Theme.t3
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 2
             }
 
             Row {
-                spacing: 6
+                spacing: 8
 
                 Chip {
                     text: "Saver"
@@ -337,13 +340,12 @@ Item {
         // A click connects (asking for the password when one is needed),
         // or disconnects the connected network. Forget, on a known network,
         // asks for a second click within three seconds.
-        Column {
+        GroupCard {
             visible: WifiNetworks.enabled
-            width: parent.width
-            spacing: 2
 
-            // The list re-sorts as signal strengths change: under the pointer
-            // its rows keep their places (HeldList).
+            // The list re-sorts as signal strengths change: under the pointer,
+            // and while the keyboard is on one of its rows, the rows keep
+            // their places (HeldList).
             HoverHandler {
                 id: wifiHover
             }
@@ -351,16 +353,12 @@ Item {
             HeldList {
                 id: wifiShown
                 source: WifiNetworks.list
-                hold: wifiHover.hovered
+                hold: wifiHover.hovered || view.keyRow.startsWith("wifi ")
             }
 
-            Text {
-                textFormat: Text.PlainText
+            SectionLabel {
                 bottomPadding: 4
                 text: "Wi-Fi networks"
-                color: Theme.t3
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 2
             }
 
             Text {
@@ -371,9 +369,9 @@ Item {
                 leftPadding: 8
                 verticalAlignment: Text.AlignVCenter
                 text: "Looking for networks…"
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 1
+                font.pixelSize: Theme.fontSize
             }
 
             Repeater {
@@ -382,7 +380,10 @@ Item {
                 DeviceRow {
                     id: wifiRow
                     required property var modelData
+                    readonly property string rowKey: "wifi " + wifiRow.modelData.name
                     property bool confirming: false
+
+                    Component.onCompleted: view.reclaim(wifiRow)
                     readonly property string failure: WifiNetworks.failures[wifiRow.modelData.name] || ""
 
                     label: view.wifiLabel(wifiRow.modelData)
@@ -392,8 +393,8 @@ Item {
                         : !WifiNetworks.supported(wifiRow.modelData)
                             ? (Programs.has("nm-connection-editor") ? "Needs settings" : "Needs nm-connection-editor")
                         : ""
-                    statusColor: wifiRow.modelData.connected ? Theme.accent
-                        : (wifiRow.failure !== "" && !wifiRow.modelData.stateChanging) ? Theme.bad : Theme.t3
+                    statusColor: wifiRow.modelData.connected ? Theme.accentText
+                        : (wifiRow.failure !== "" && !wifiRow.modelData.stateChanging) ? Theme.bad : Theme.textSoft
                     actionText: !wifiRow.modelData.known ? "" : wifiRow.confirming ? "Forget?" : "Forget"
                     actionArmed: wifiRow.confirming
                     onTapped: WifiNetworks.activate(wifiRow.modelData, view.screenInfo ? view.screenInfo.name : "")
@@ -415,22 +416,28 @@ Item {
                 }
             }
 
+            // Pressed by key, the keyboard goes on to the first row it reveals.
             DeviceRow {
+                id: wifiMore
                 visible: !WifiNetworks.expanded && WifiNetworks.list.length > 6
                 label: "Show " + (WifiNetworks.list.length - 6) + " more"
-                labelColor: Theme.t2
-                onTapped: WifiNetworks.expanded = true
+                labelColor: Theme.textSoft
+                onTapped: {
+                    if (wifiMore.activeFocus && wifiShown.items.length > 6)
+                        view.keyRow = "wifi " + wifiShown.items[6].name;
+                    WifiNetworks.expanded = true;
+                }
             }
         }
 
-        Column {
+        GroupCard {
             visible: BluetoothDevices.enabled
-            width: parent.width
-            spacing: 2
 
-            // Nearby devices re-sort as they are found and named: under the
-            // pointer the rows keep their places, so a click pairs the device
-            // it was aimed at (HeldList).
+            // Nearby devices re-sort as they are found and named, and a paired
+            // one moves to the top when it connects: under the pointer, and
+            // while the keyboard is on one of the rows, the rows keep their
+            // places, so a click or a key acts on the device it was aimed at
+            // (HeldList).
             HoverHandler {
                 id: bluetoothHover
             }
@@ -438,21 +445,23 @@ Item {
             HeldList {
                 id: nearbyShown
                 source: BluetoothDevices.nearby
-                hold: bluetoothHover.hovered
+                hold: bluetoothHover.hovered || view.keyRow.startsWith("bt ")
+            }
+
+            HeldList {
+                id: pairedShown
+                source: BluetoothDevices.paired
+                hold: bluetoothHover.hovered || view.keyRow.startsWith("bt ")
             }
 
             Item {
                 width: parent.width
                 height: findChip.height
 
-                Text {
-                    textFormat: Text.PlainText
+                SectionLabel {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Bluetooth devices"
-                    color: Theme.t3
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 2
                 }
 
                 Chip {
@@ -472,27 +481,31 @@ Item {
                 leftPadding: 8
                 verticalAlignment: Text.AlignVCenter
                 text: "No devices paired yet"
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 1
+                font.pixelSize: Theme.fontSize
             }
 
             // Paired: a click connects or disconnects; Forget asks for a
-            // second click within three seconds.
+            // second click within three seconds. Six are shown until "Show N
+            // more" is clicked.
             Repeater {
-                model: BluetoothDevices.paired
+                model: BluetoothDevices.pairedExpanded ? pairedShown.items : pairedShown.items.slice(0, 6)
 
                 DeviceRow {
                     id: pairedRow
                     required property var modelData
+                    readonly property string rowKey: "bt " + pairedRow.modelData.address
                     property bool confirming: false
+
+                    Component.onCompleted: view.reclaim(pairedRow)
 
                     label: BluetoothDevices.label(pairedRow.modelData)
                     status: (pairedRow.modelData.batteryAvailable
                             ? Math.round(pairedRow.modelData.battery * 100) + "%  " : "")
                         + (pairedRow.modelData.connected ? "Connected"
                             : pairedRow.modelData.state === BluetoothDeviceState.Connecting ? "Connecting…" : "")
-                    statusColor: pairedRow.modelData.connected ? Theme.accent : Theme.t3
+                    statusColor: pairedRow.modelData.connected ? Theme.accentText : Theme.textSoft
                     actionText: pairedRow.confirming ? "Forget?" : "Forget"
                     actionArmed: pairedRow.confirming
                     onTapped: BluetoothDevices.toggleConnection(pairedRow.modelData)
@@ -514,20 +527,28 @@ Item {
                 }
             }
 
+            DeviceRow {
+                id: pairedMore
+                visible: !BluetoothDevices.pairedExpanded && BluetoothDevices.paired.length > 6
+                label: "Show " + (BluetoothDevices.paired.length - 6) + " more"
+                labelColor: Theme.textSoft
+                onTapped: {
+                    if (pairedMore.activeFocus && pairedShown.items.length > 6)
+                        view.keyRow = "bt " + pairedShown.items[6].address;
+                    BluetoothDevices.pairedExpanded = true;
+                }
+            }
+
             Item {
                 visible: BluetoothDevices.showNearby
                 width: parent.width
                 height: 28
 
-                Text {
-                    textFormat: Text.PlainText
+                SectionLabel {
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 4
                     text: "Nearby"
-                    color: Theme.t3
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 2
                 }
 
                 Text {
@@ -538,9 +559,9 @@ Item {
                     anchors.bottomMargin: 4
                     visible: BluetoothDevices.searching
                     text: "Searching…"
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 2
+                    font.pixelSize: Theme.fontSize
                 }
             }
 
@@ -552,9 +573,9 @@ Item {
                 rightPadding: 8
                 wrapMode: Text.WordWrap
                 text: "Put the device in pairing mode and it will show up here."
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 1
+                font.pixelSize: Theme.fontSize
             }
 
             // Not paired yet: a click pairs, then the device is trusted and
@@ -566,22 +587,30 @@ Item {
                 DeviceRow {
                     id: nearbyRow
                     required property var modelData
+                    readonly property string rowKey: "bt " + nearbyRow.modelData.address
+
+                    Component.onCompleted: view.reclaim(nearbyRow)
                     readonly property string attempt: BluetoothDevices.stateOf(nearbyRow.modelData)
 
                     label: BluetoothDevices.label(nearbyRow.modelData)
                     status: nearbyRow.attempt === "pairing" ? (nearbyRow.hovered ? "Cancel" : "Pairing…")
                         : nearbyRow.attempt === "failed" ? "Couldn't pair" : "Pair"
                     statusColor: nearbyRow.attempt === "failed" ? Theme.bad
-                        : nearbyRow.attempt === "pairing" ? Theme.t3 : Theme.accent
+                        : nearbyRow.attempt === "pairing" ? Theme.textSoft : Theme.accentText
                     onTapped: BluetoothDevices.tapped(nearbyRow.modelData)
                 }
             }
 
             DeviceRow {
+                id: nearbyMore
                 visible: !BluetoothDevices.nearbyExpanded && BluetoothDevices.nearby.length > 6
                 label: "Show " + (BluetoothDevices.nearby.length - 6) + " more"
-                labelColor: Theme.t2
-                onTapped: BluetoothDevices.nearbyExpanded = true
+                labelColor: Theme.textSoft
+                onTapped: {
+                    if (nearbyMore.activeFocus && nearbyShown.items.length > 6)
+                        view.keyRow = "bt " + nearbyShown.items[6].address;
+                    BluetoothDevices.nearbyExpanded = true;
+                }
             }
 
             Text {
@@ -598,14 +627,14 @@ Item {
                         : BluetoothAgent.outdated
                         ? " skua-helper is older than this copy of Skua: install it again (the README says how)."
                         : "")
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize - 2
+                font.pixelSize: Theme.fontSize
             }
         }
 
         Row {
-            spacing: 6
+            spacing: 8
 
             Chip {
                 visible: Programs.has("nm-connection-editor")

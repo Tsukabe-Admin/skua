@@ -121,6 +121,46 @@ Singleton {
     readonly property color hover: Qt.alpha(root.t1, 0.06)   // --l1
     readonly property color l3: Qt.alpha(root.t1, 0.14)
 
+    // ── The active Style's tokens (see Looks.qml and looks.js) ──
+    // A style is how the controls and cards of the drawers and the settings
+    // window are drawn. It leaves the bar's capsules, the popup cards and the
+    // frame alone, and it brings no colour of its own: looks.js works each value
+    // below out from the palette above, so it follows the wallpaper or preset.
+    readonly property bool isTiira: Looks.styleId === "tiira"
+    // Tiles, chips and cards stand on their surface, with a dark hair, a shadow
+    // and a light top edge (components/Lift.qml, TopLight.qml), and sliders and
+    // switches run in tracks pressed into it.
+    readonly property bool raised: root.isTiira
+    readonly property var styleTokens: LooksLib.styleTokens(Looks.styleId,
+        { card: root.card, ink: root.t1, muted: root.t2, dim: root.t3, accent: root.accent })
+    // A tile or chip at rest, and while its thing is on or chosen. Tints laid
+    // over the surface in the Skua style, opaque faces in a raised one.
+    readonly property color plate: root.raised ? root.styleTokens.plate : Qt.alpha(root.t1, 0.04)
+    readonly property color plateOn: root.raised ? root.styleTokens.plateOn
+        : Qt.alpha(root.accent, root.styleTokens.onAlpha)
+    // A card that groups rows (raised styles), and a track pressed into the surface.
+    readonly property color sheet: root.styleTokens.sheet
+    readonly property color well: root.styleTokens.well
+    // What a raised surface is drawn with: the shadow under it and the hair around it.
+    readonly property color liftShade: Qt.alpha("#000000", 0.42)
+    readonly property color liftHair: Qt.alpha("#000000", 0.55)
+    readonly property color topLight: Qt.alpha(root.t1, 0.12)
+    // Text in the drawers and the settings window: facts and second lines,
+    // labels and hints, and the accent as words. Each is the palette's own
+    // colour when that reads at 4.5 : 1 on the plates it stands on, and is
+    // mixed toward the ink until it does when it does not. (The bar keeps t2
+    // and t3 as they are.)
+    readonly property color textSoft: root.styleTokens.textSoft
+    readonly property color textFaint: root.styleTokens.textFaint
+    readonly property color accentText: root.styleTokens.accentText
+    // A control answers the pointer with `hover` and the press with one step
+    // more; in a raised style a pressed tile or chip also shrinks a little.
+    readonly property color press: Qt.alpha(root.t1, 0.12)
+    readonly property real pressScale: root.raised ? 0.97 : 1.0
+    // Corner of a tile, chip or row in a raised style (the Skua style keeps its
+    // own: capsules in Pills, the item radius in Frame).
+    readonly property int radiusControl: 8
+
     // Launch morph: the terminal's own black at the bar's translucency, so the
     // growing shape reads as a capsule of the same material as the bar and
     // dissolves into the real window. Fixed: it matches the terminal, not the bar.
@@ -158,6 +198,9 @@ Singleton {
     // Type
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property int fontSize: 13
+    // The drawers and the settings window use two sizes: fontSize for everything
+    // that is read, fontSizeHead for a heading. Nothing is smaller than fontSize.
+    readonly property int fontSizeHead: 17
     // Skerrie Round sets Skua's name in the settings window. The bar and
     // every sentence stay in the font above. Read the family from the bundled
     // file so nothing has to be installed.

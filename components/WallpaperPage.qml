@@ -181,7 +181,7 @@ Item {
 
     component SectionTitle: Text {
         textFormat: Text.PlainText
-        color: Theme.t3
+        color: Theme.textFaint
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
         font.bold: true
@@ -240,13 +240,16 @@ Item {
             text: (page.target === "*")
                 ? "Picking for All screens replaces every screen's own wallpaper and sets the colours."
                 : "Only " + page.target + " changes; colours stay with All screens."
-            elide: Text.ElideRight
-            color: Theme.t3
+            // Said in full: in a narrow window it takes a second line.
+            wrapMode: Text.WordWrap
+            color: Theme.textFaint
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
 
-        Row {
+        // A Flow: in a narrow window the last chips go to a second line instead
+        // of running over the options beside the grid.
+        Flow {
             id: searchRow
             anchors.left: parent.left
             anchors.right: parent.right
@@ -270,7 +273,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: searchField.text === ""
                     text: "Search wallpapers"
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
@@ -458,7 +461,7 @@ Item {
                     Text {
                         textFormat: Text.PlainText
                         text: "Edge colour"
-                        color: Theme.t3
+                        color: Theme.textFaint
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                     }
@@ -556,7 +559,7 @@ Item {
                 Text {
                     textFormat: Text.PlainText
                     text: "Duration: " + durationSlider.shownValue.toFixed(2).replace(/0$/, "") + " s"
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
@@ -596,7 +599,7 @@ Item {
                     textFormat: Text.PlainText
                     width: side.width
                     wrapMode: Text.WordWrap
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     text: (Wallpaper.settings.colorSource === "wallpaper")
@@ -632,7 +635,7 @@ Item {
                         text: "Contrast: " + (contrastSlider.shownValue === 0
                             ? "Standard"
                             : (contrastSlider.shownValue > 0 ? "+" : "") + contrastSlider.shownValue.toFixed(2).replace(/0$/, ""))
-                        color: Theme.t3
+                        color: Theme.textFaint
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                     }
@@ -774,7 +777,7 @@ Item {
                     width: side.width
                     wrapMode: Text.WordWrap
                     text: "Changes the All screens wallpaper; screens with their own keep it."
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }

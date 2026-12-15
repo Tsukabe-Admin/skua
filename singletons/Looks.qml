@@ -19,6 +19,12 @@ Singleton {
     readonly property var options: LooksLib.normalizeLookOptions(BarConfig.lookOptions)
     readonly property bool restyling: BarConfig.restyling
 
+    // The Style: how controls and cards are drawn, whichever Look is active.
+    // Theme.qml turns it into colours and surfaces.
+    readonly property var styles: LooksLib.STYLES
+    readonly property var styleMetadata: LooksLib.STYLE_META
+    readonly property string styleId: LooksLib.normalizeStyle(BarConfig.style)
+
     // The frame options are stored whichever Look is active, but they only
     // act in the Frame look: the Pills look has no control that could change them.
     readonly property int frameThickness: root.isFramed ? root.options.frameThickness : 0

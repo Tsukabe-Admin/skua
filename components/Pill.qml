@@ -4,6 +4,9 @@ import "../singletons"
 // One capsule of the bar. Items declared inside land in a centred Row; the
 // capsule brightens while the pointer is anywhere over it, and its width
 // follows the (animated) content width so text changes glide.
+// A style leaves the capsules alone. The one thing a raised style adds, in the
+// Frame look, where a pill has no fill of its own: a plate under a pill that
+// holds several buttons (tools, system), so they read as one group.
 Rectangle {
     id: pill
 
@@ -14,12 +17,13 @@ Rectangle {
     // individual fill and rim then fade away so the row reads as one capsule.
     readonly property bool merged: parent !== null && parent.merged === true
     readonly property bool flat: Theme.isFramed || pill.merged
+    readonly property bool plated: Theme.raised && Theme.isFramed && inner.children.length > 1
 
     implicitWidth: inner.implicitWidth + 2 * Theme.pillPaddingSide
     implicitHeight: Theme.pillHeight
     radius: Theme.isFramed ? Theme.itemRadius : Theme.pillRadius
-    color: pill.flat ? "transparent" : Theme.popBg
-    border.width: pill.flat ? 0 : 1
+    color: pill.plated ? Theme.plate : pill.flat ? "transparent" : Theme.popBg
+    border.width: (pill.flat && !pill.plated) ? 0 : 1
     border.color: Theme.rim
 
     Behavior on color { enabled: !Looks.restyling; ColorAnimation { duration: Theme.motionSlow } }

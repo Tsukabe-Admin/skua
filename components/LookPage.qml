@@ -27,7 +27,7 @@ Item {
             text: "Bar look"
             color: Theme.t1
             font.family: Theme.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: Theme.fontSizeHead
             font.bold: true
         }
 
@@ -93,9 +93,21 @@ Item {
                         radius: Theme.radiusCard
                         color: card.selected
                             ? Qt.tint(Theme.card, Qt.alpha(Theme.accent, 0.12))
+                            : cardTap.pressed ? Theme.press
                             : (cardHover.hovered ? Theme.hover : Qt.alpha(Theme.t1, 0.03))
                         border.width: card.selected ? 2 : 1
                         border.color: card.selected ? Theme.accent : Theme.rim
+
+                        // Tab reaches a card; Space or Enter picks its look.
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: (event) => card.keyPressed(event)
+                        Keys.onReturnPressed: (event) => card.keyPressed(event)
+                        Keys.onEnterPressed: (event) => card.keyPressed(event)
+
+                        function keyPressed(event) {
+                            if (!event.isAutoRepeat)
+                                BarConfig.setLook(card.modelData.id);
+                        }
 
                         Behavior on color {
                             ColorAnimation { duration: Theme.motionFast }
@@ -154,7 +166,7 @@ Item {
                                                 x: 4; y: 4; width: 14; height: 6; radius: 3; color: Theme.accent
                                             }
                                             Rectangle {
-                                                x: 22; y: 5; width: 10; height: 4; radius: 2; color: Theme.t3
+                                                x: 22; y: 5; width: 10; height: 4; radius: 2; color: Theme.textFaint
                                             }
                                         }
                                         Item { width: Math.max(8, parent.width - 58 - 44 - 52); height: 1 }
@@ -193,7 +205,7 @@ Item {
                                             x: 8; y: 18; width: 64; height: 4; radius: 2; color: Theme.t2
                                         }
                                         Rectangle {
-                                            x: 8; y: 27; width: 46; height: 4; radius: 2; color: Theme.t3
+                                            x: 8; y: 27; width: 46; height: 4; radius: 2; color: Theme.textFaint
                                         }
                                     }
                                 }
@@ -265,7 +277,7 @@ Item {
                                         x: 12; y: 6; width: 16; height: 6; radius: 3; color: Theme.accent
                                     }
                                     Rectangle {
-                                        x: 32; y: 7; width: 10; height: 4; radius: 2; color: Theme.t3
+                                        x: 32; y: 7; width: 10; height: 4; radius: 2; color: Theme.textFaint
                                     }
                                     Rectangle {
                                         anchors.horizontalCenter: parent.horizontalCenter
@@ -301,7 +313,7 @@ Item {
                                             x: 8; y: 19; width: 66; height: 4; radius: 2; color: Theme.t2
                                         }
                                         Rectangle {
-                                            x: 8; y: 29; width: 48; height: 4; radius: 2; color: Theme.t3
+                                            x: 8; y: 29; width: 48; height: 4; radius: 2; color: Theme.textFaint
                                         }
                                     }
                                 }
@@ -316,7 +328,7 @@ Item {
                                     text: card.modelData.label
                                     color: Theme.t1
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 15
+                                    font.pixelSize: Theme.fontSizeHead
                                     font.bold: true
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -336,7 +348,7 @@ Item {
                                         text: "Active"
                                         color: Theme.accentInk
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.fontSize
                                         font.bold: true
                                     }
                                 }
@@ -347,21 +359,64 @@ Item {
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                                 text: card.modelData.summary
-                                color: Theme.t2
+                                color: Theme.textSoft
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.fontSize
                             }
                         }
+
+                        FocusRing {}
 
                         HoverHandler {
                             id: cardHover
                         }
 
                         TapHandler {
+                            id: cardTap
                             acceptedButtons: Qt.LeftButton
                             onTapped: BarConfig.setLook(card.modelData.id)
                         }
                     }
+                }
+            }
+
+            // ── Style: how controls and cards are drawn, in either look ────────
+            Column {
+                width: parent.width
+                spacing: 8
+
+                Text {
+                    textFormat: Text.PlainText
+                    text: "Style"
+                    color: Theme.t1
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeHead
+                    font.bold: true
+                }
+
+                Row {
+                    spacing: 8
+
+                    Repeater {
+                        model: Looks.styles
+
+                        delegate: Chip {
+                            required property string modelData
+                            text: Looks.styleMetadata[modelData].label
+                            selected: Looks.styleId === modelData
+                            onClicked: BarConfig.setStyle(modelData)
+                        }
+                    }
+                }
+
+                Text {
+                    textFormat: Text.PlainText
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: "How tiles, buttons and lists are drawn: flat with hairlines, or raised, with tracks pressed in. It goes with either look, and the colours still follow the Wallpaper tab."
+                    color: Theme.textFaint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
                 }
             }
 
@@ -376,7 +431,7 @@ Item {
                     text: "Frame geometry & feel"
                     color: Theme.t1
                     font.family: Theme.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.fontSizeHead
                     font.bold: true
                 }
 
@@ -390,9 +445,12 @@ Item {
                         implicitHeight: thickCol.implicitHeight + 24
                         height: implicitHeight
                         radius: Theme.radiusCard
-                        color: Qt.alpha(Theme.t1, 0.035)
+                        color: Theme.raised ? Theme.sheet : Qt.alpha(Theme.t1, 0.035)
                         border.width: 1
                         border.color: Theme.rim
+
+                        Lift {}
+                        TopLight {}
 
                         Column {
                             id: thickCol
@@ -417,7 +475,7 @@ Item {
                                     id: thickVal
                                     textFormat: Text.PlainText
                                     text: Math.round(thickSlider.shownValue) + " px"
-                                    color: Theme.accent
+                                    color: Theme.accentText
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSize
                                     font.bold: true
@@ -436,9 +494,9 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: "Width of the left, right, and bottom monitor border lips."
-                                color: Theme.t3
+                                color: Theme.textFaint
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.fontSize
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                             }
@@ -450,9 +508,12 @@ Item {
                         implicitHeight: roundCol.implicitHeight + 24
                         height: implicitHeight
                         radius: Theme.radiusCard
-                        color: Qt.alpha(Theme.t1, 0.035)
+                        color: Theme.raised ? Theme.sheet : Qt.alpha(Theme.t1, 0.035)
                         border.width: 1
                         border.color: Theme.rim
+
+                        Lift {}
+                        TopLight {}
 
                         Column {
                             id: roundCol
@@ -477,7 +538,7 @@ Item {
                                     id: roundVal
                                     textFormat: Text.PlainText
                                     text: Math.round(roundSlider.shownValue) + " px"
-                                    color: Theme.accent
+                                    color: Theme.accentText
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
                                     font.bold: true
@@ -496,9 +557,9 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: "Radius of the screen's inner corners. Drawer and card corners follow it up to 20 px."
-                                color: Theme.t3
+                                color: Theme.textFaint
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.fontSize
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                             }
@@ -516,9 +577,12 @@ Item {
                         implicitHeight: finishCol.implicitHeight + 24
                         height: implicitHeight
                         radius: Theme.radiusCard
-                        color: Qt.alpha(Theme.t1, 0.035)
+                        color: Theme.raised ? Theme.sheet : Qt.alpha(Theme.t1, 0.035)
                         border.width: 1
                         border.color: Theme.rim
+
+                        Lift {}
+                        TopLight {}
 
                         Column {
                             id: finishCol
@@ -554,9 +618,9 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: "Both finishes keep the crisp 1px inner hairline rim."
-                                color: Theme.t3
+                                color: Theme.textFaint
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.fontSize
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                             }
@@ -568,9 +632,12 @@ Item {
                         implicitHeight: motionCol.implicitHeight + 24
                         height: implicitHeight
                         radius: Theme.radiusCard
-                        color: Qt.alpha(Theme.t1, 0.035)
+                        color: Theme.raised ? Theme.sheet : Qt.alpha(Theme.t1, 0.035)
                         border.width: 1
                         border.color: Theme.rim
+
+                        Lift {}
+                        TopLight {}
 
                         Column {
                             id: motionCol
@@ -606,9 +673,9 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: "Expressive adds slight spatial bounce on sliding drawers and chips."
-                                color: Theme.t3
+                                color: Theme.textFaint
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.fontSize
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                             }
@@ -622,9 +689,12 @@ Item {
                     implicitHeight: depthCol.implicitHeight + 24
                     height: implicitHeight
                     radius: Theme.radiusCard
-                    color: Qt.alpha(Theme.t1, 0.035)
+                    color: Theme.raised ? Theme.sheet : Qt.alpha(Theme.t1, 0.035)
                     border.width: 1
                     border.color: Theme.rim
+
+                    Lift {}
+                    TopLight {}
 
                     Column {
                         id: depthCol
@@ -666,9 +736,9 @@ Item {
                         Text {
                             textFormat: Text.PlainText
                             text: "Soft inward shadow cast by the frame, drawers, launcher, and docked OSD over the viewport."
-                            color: Theme.t3
+                            color: Theme.textFaint
                             font.family: Theme.fontFamily
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.fontSize
                             width: parent.width
                             wrapMode: Text.WordWrap
                         }
@@ -678,10 +748,12 @@ Item {
 
             Text {
                 textFormat: Text.PlainText
-                text: "IPC: quickshell ipc -c skua call bar cycleLook · quickshell ipc -c skua call settings look"
-                color: Theme.t3
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "IPC: quickshell ipc -c skua call bar cycleLook · … bar cycleStyle · … settings look"
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: Theme.fontSize
             }
         }
     }

@@ -309,7 +309,7 @@ FocusScope {
                 visible: field.text === ""
                 text: "Type or paste a path, then Enter"
                 elide: Text.ElideRight
-                color: Theme.t3
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
             }

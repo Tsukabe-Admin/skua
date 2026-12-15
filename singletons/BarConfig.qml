@@ -28,7 +28,7 @@ Singleton {
         weather: "Weather", media: "Media", poke: "PokeToken", updates: "System updates",
         resources: "CPU & memory", network: "Network", ascii: "ASCII animation", volume: "Volume", mic: "Microphone",
         keyboard: "Keyboard layout", battery: "Battery", tray: "System tray", tools: "Tools",
-        system: "Quick settings, notifications & power", tern: "Tern"
+        system: "System controls", tern: "Tern"
     })
 
     // The order the bar ships with — also what "Reset layout" restores. A pill
@@ -64,6 +64,10 @@ Singleton {
     property string look: LooksLib.DEFAULT_LOOK
     property var lookOptions: LooksLib.normalizeLookOptions(null)
     property bool restyling: false
+
+    // Active Style ("skua" | "tiira"): how controls and cards are drawn. Its own
+    // choice beside the Look; Reset Frame and cycleLook leave it alone.
+    property string style: LooksLib.DEFAULT_STYLE
 
     // The launch morph animates a fullscreen overlay-layer surface. Stay opt-in:
     // on 2026-10-09 a *loop* of those (a temporarily armed test timer, since
@@ -258,6 +262,18 @@ Singleton {
         root.save();
     }
 
+    function setStyle(nextId) {
+        const target = LooksLib.normalizeStyle(nextId);
+        if (root.style === target) return;
+        root.style = target;
+        root.save();
+    }
+
+    function cycleStyle() {
+        root.setStyle(LooksLib.nextStyle(root.style));
+        return root.style;
+    }
+
     Timer {
         id: restyleReset
         interval: 32
@@ -273,7 +289,8 @@ Singleton {
             weatherFahrenheit: root.weatherFahrenheit,
             doNotDisturb: root.doNotDisturb,
             look: root.look,
-            lookOptions: root.lookOptions
+            lookOptions: root.lookOptions,
+            style: root.style
         }, null, 2) + "\n");
     }
 
@@ -365,6 +382,7 @@ Singleton {
             root.doNotDisturb = o.doNotDisturb === true;
             root.look = LooksLib.normalizeLook(o.look);
             root.lookOptions = LooksLib.normalizeLookOptions(o.lookOptions);
+            root.style = LooksLib.normalizeStyle(o.style);
         } else if (String(rawText).trim() !== "") {
             rejected.setText(rawText);
         }

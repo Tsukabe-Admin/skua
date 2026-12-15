@@ -25,7 +25,7 @@ Item {
 
     component SectionTitle: Text {
         textFormat: Text.PlainText
-        color: Theme.t3
+        color: Theme.textFaint
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
         font.bold: true
@@ -202,8 +202,9 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             text: "Pick a look and colours, then Render to make it the All screens wallpaper."
-            elide: Text.ElideRight
-            color: Theme.t3
+            // Said in full: in a narrow window it takes a second line.
+            wrapMode: Text.WordWrap
+            color: Theme.textFaint
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
@@ -235,13 +236,21 @@ Item {
                 border.color: tile.chosen ? Theme.accent : Theme.rim
                 clip: true
 
-                AsciiArt {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -8
-                    name: "preview-" + tile.modelData.id
-                    tint: Ascii.wallpaperTint
-                    speed: Ascii.wallpaperSpeedFactor
-                    pixelSize: 10
+                // The art keeps to the room above the name. A look is as wide and
+                // as high as it is drawn, and it used to run through the name.
+                Item {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    anchors.bottomMargin: 30
+                    clip: true
+
+                    AsciiArt {
+                        anchors.centerIn: parent
+                        name: "preview-" + tile.modelData.id
+                        tint: Ascii.wallpaperTint
+                        speed: Ascii.wallpaperSpeedFactor
+                        pixelSize: 10
+                    }
                 }
 
                 Text {
@@ -405,7 +414,7 @@ Item {
                     textFormat: Text.PlainText
                     width: side.width
                     wrapMode: Text.WordWrap
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     text: "Takes 15–45 s. Saved in " + page.prettyFolder + "/."

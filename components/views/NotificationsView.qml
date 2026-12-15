@@ -71,7 +71,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: "No notifications"
-            color: Theme.t3
+            color: Theme.textFaint
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize - 1
         }
@@ -97,9 +97,19 @@ Item {
                         required property var modelData
                         notification: entry.modelData
                         compact: false
-                        onActivated: Notifications.invokeDefault(entry.modelData)
+                        // An action brings its app forward: the centre closes, so
+                        // the app is not left under it (in the Frame look the open
+                        // drawer would also keep the keyboard). The × only removes
+                        // the notification, and the centre stays.
+                        onActivated: {
+                            Notifications.invokeDefault(entry.modelData);
+                            Popups.close();
+                        }
                         onCloseClicked: Notifications.dismiss(entry.modelData)
-                        onActionClicked: (action) => Notifications.invoke(entry.modelData, action)
+                        onActionClicked: (action) => {
+                            Notifications.invoke(entry.modelData, action);
+                            Popups.close();
+                        }
                     }
                 }
             }

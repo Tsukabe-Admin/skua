@@ -239,3 +239,110 @@ function detectNiriFullscreenOutputs(windows, workspaces, screenSizesByName) {
     }
     return out;
 }
+
+// ── Styles ───────────────────────────────────────────────────────────────────
+// A style is how controls and cards are drawn: flat with hairlines ("skua"), or
+// raised, with tracks pressed into the surface ("tiira"). It is a choice of its
+// own beside the Look, which is where the bar sits. A style leaves the bar's
+// capsules, the popup cards and the frame alone, never changes a Frame option,
+// and brings no colour of its own: styleTokens() works every value out from
+// the palette in use.
+var STYLES = ["skua", "tiira"];
+var DEFAULT_STYLE = "skua";
+
+// The Look tab's Style row reads its labels from here.
+var STYLE_META = {
+    skua: { id: "skua", label: "Skua" },
+    tiira: { id: "tiira", label: "Tiira" }
+};
+
+function normalizeStyle(raw) {
+    if (typeof raw !== "string") return DEFAULT_STYLE;
+    var key = raw.trim().toLowerCase();
+    return STYLES.indexOf(key) !== -1 ? key : DEFAULT_STYLE;
+}
+
+function nextStyle(current) {
+    var idx = STYLES.indexOf(normalizeStyle(current));
+    return STYLES[(idx + 1) % STYLES.length];
+}
+
+function channelHex(value) {
+    var s = Math.round(Math.max(0, Math.min(1, value)) * 255).toString(16);
+    return s.length < 2 ? "0" + s : s;
+}
+
+// `base` with `top` laid over it at `alpha` (0 to 1), as "#rrggbb". Either
+// colour is a hex string or a QML color.
+function overColor(base, top, alpha) {
+    var a = parseColorChannels(base);
+    var b = parseColorChannels(top);
+    var f = Number(alpha);
+    if (!isFinite(f)) f = 0;
+    f = Math.max(0, Math.min(1, f));
+    return "#" + channelHex(a.r + (b.r - a.r) * f)
+        + channelHex(a.g + (b.g - a.g) * f)
+        + channelHex(a.b + (b.b - a.b) * f);
+}
+
+function lowestContrast(color, grounds) {
+    var low = Infinity;
+    for (var i = 0; i < grounds.length; i++)
+        low = Math.min(low, contrastRatio(color, grounds[i]));
+    return low;
+}
+
+// `fg` when it reads at `minRatio` on every one of `grounds`; otherwise `fg`
+// mixed toward `ink`, a step at a time, until it does. A palette whose own ink
+// does not reach the ratio ends at that ink: nothing reads better on it.
+function readableOn(fg, grounds, ink, minRatio) {
+    var min = minRatio > 0 ? minRatio : 4.5;
+    var color = overColor(fg, fg, 0);
+    for (var i = 0; i < 24 && lowestContrast(color, grounds) < min; i++)
+        color = overColor(color, ink, 0.15);
+    return color;
+}
+
+// The colours a style draws with, from the palette in use.
+//   palette: { card, ink, muted, dim, accent }, hex strings or QML colors
+// All results are opaque "#rrggbb". The "skua" style lays its plates over the
+// surface as tints (Theme.qml); `plate` and `plateOn` are then what those tints
+// come to on the card, which is what the text colours are measured against.
+//   sheet       a card that groups rows
+//   plate       a tile, chip or row at rest
+//   plateOn     the same while its thing is on or chosen
+//   onAlpha     how much accent `plateOn` holds: as much as the ink allows
+//   well        a track pressed into the surface
+//   textSoft    facts and second lines, readable on every plate
+//   textFaint   labels and hints, readable on a plate at rest
+//   accentText  the accent as words (a status), readable on a plate at rest
+function styleTokens(style, palette) {
+    var key = normalizeStyle(style);
+    var raisedStyle = key === "tiira";
+    var p = palette && typeof palette === "object" ? palette : {};
+    var card = overColor(p.card, p.card, 0);
+    var ink = overColor(p.ink, p.ink, 0);
+    var accent = overColor(p.accent, p.accent, 0);
+
+    var sheet = raisedStyle ? overColor(card, accent, 0.08) : card;
+    var plate = overColor(sheet, ink, raisedStyle ? 0.07 : 0.04);
+    // In hundredths, so the steps stay exact.
+    var onPercent = raisedStyle ? 20 : 18;
+    var plateOn = overColor(sheet, accent, onPercent / 100);
+    while (onPercent > 6 && contrastRatio(ink, plateOn) < 4.6) {
+        onPercent -= 2;
+        plateOn = overColor(sheet, accent, onPercent / 100);
+    }
+
+    return {
+        style: key,
+        sheet: sheet,
+        plate: plate,
+        plateOn: plateOn,
+        onAlpha: onPercent / 100,
+        well: overColor(card, "#000000", 0.15),
+        textSoft: readableOn(p.muted, [plateOn, plate, sheet, card], ink, 4.5),
+        textFaint: readableOn(p.dim, [plate, sheet, card], ink, 4.5),
+        accentText: readableOn(accent, [plate, sheet, card], ink, 4.5)
+    };
+}

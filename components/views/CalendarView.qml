@@ -132,7 +132,7 @@ Item {
                     height: 22
                     horizontalAlignment: Text.AlignHCenter
                     text: Qt.locale().dayName((view.firstDay + index) % 7, Locale.NarrowFormat)
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }
@@ -215,7 +215,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: Weather.feelsLike !== ""
                     text: "Feels " + Weather.feelsLike
-                    color: Theme.t3
+                    color: Theme.textFaint
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }
@@ -236,7 +236,7 @@ Item {
                     Text {
                         textFormat: Text.PlainText
                         text: "°C"
-                        color: BarConfig.weatherFahrenheit ? Theme.t3 : Theme.accent
+                        color: BarConfig.weatherFahrenheit ? Theme.textFaint : Theme.accent
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 2
                         font.bold: !BarConfig.weatherFahrenheit
@@ -249,7 +249,7 @@ Item {
                     Text {
                         textFormat: Text.PlainText
                         text: "°F"
-                        color: BarConfig.weatherFahrenheit ? Theme.accent : Theme.t3
+                        color: BarConfig.weatherFahrenheit ? Theme.accent : Theme.textFaint
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 2
                         font.bold: BarConfig.weatherFahrenheit
@@ -307,7 +307,7 @@ Item {
                                 + "/" + Weather.formatTemp(dayCol.modelData.minC, false)
                             elide: Text.ElideRight
                             maximumLineCount: 1
-                            color: Theme.t3
+                            color: Theme.textFaint
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 2
                         }
