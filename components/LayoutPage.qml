@@ -58,6 +58,15 @@ Item {
             if (!plugin.available)
                 why[plugin.pluginId] = plugin.reason || "Not available";
         }
+        // A pill that a bar leaves out for want of room (BarContent.fit): on
+        // every screen, or on the ones named.
+        const crowded = {};
+        for (const screen in BarConfig.noRoom) {
+            for (const id of BarConfig.noRoom[screen])
+                (crowded[id] = crowded[id] || []).push(screen);
+        }
+        for (const id in crowded)
+            why[id] = crowded[id].length >= Quickshell.screens.length ? "No room" : "No room on " + crowded[id].join(", ");
         return why;
     }
 

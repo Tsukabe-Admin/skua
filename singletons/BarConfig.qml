@@ -63,6 +63,10 @@ Singleton {
     property var layout: root.normalize(null, "")
     // Pills that keep their slot in the layout but are not shown on the bar.
     property var hidden: []
+    // The pills a screen's bar has no room for just now, by screen name
+    // (BarContent tells setNoRoom); the Layout tab says so beside them. Not
+    // saved.
+    property var noRoom: ({})
     // Ids bar.json names that the bar has no pill for, with where they stood
     // (pilllayout.js). Not in `layout` or `hidden`; written back by save().
     property var parked: []
@@ -163,6 +167,19 @@ Singleton {
                 return side;
         }
         return "";
+    }
+
+    // The pills the bar of `screenName` leaves out (none: an empty list).
+    function setNoRoom(screenName, ids) {
+        const old = root.noRoom[screenName] || [];
+        if (old.length === ids.length && old.every((id, i) => id === ids[i]))
+            return;
+        const next = Object.assign({}, root.noRoom);
+        if (ids.length > 0)
+            next[screenName] = ids.slice();
+        else
+            delete next[screenName];
+        root.noRoom = next;
     }
 
     // Also true for a parked id that bar.json has switched off, so that a

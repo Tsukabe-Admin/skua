@@ -12,6 +12,36 @@ Rectangle {
 
     default property alias content: inner.data
 
+    // Whether the pill has something to show (the media pill has not while no
+    // player runs). The bar keeps a pill that has nothing off its groups
+    // (BarContent.applyLayout) and never hides it: an item that is shown and
+    // given another parent before the next frame is drawn nowhere afterwards
+    // and the pointer no longer finds it (Qt 6.12), and a pill often gets
+    // something to show at the moment the groups are laid out again.
+    property bool present: true
+    // The BarItem inside whose text is cut when the bar is short of room (the
+    // window title, the media title). null: the pill has its width or is left
+    // out.
+    property BarItem squeezable: null
+    // Whether the bar may let the pill go, with nothing on the bar to say so,
+    // before it leaves any other pill out (the window title).
+    property bool optional: false
+    // The width the pill asks for, and the least it can be cut to. Neither
+    // follows from what the bar gave it. While a cut item's own width glides
+    // down, the pill still asks for what it shows.
+    readonly property real wantedWidth: pill.squeezable !== null
+        ? Math.max(pill.squeezable.naturalWidth, pill.squeezable.implicitWidth) + 2 * Theme.pillPaddingSide
+        : pill.implicitWidth
+    readonly property real leastWidth: pill.squeezable !== null
+        ? Math.min(pill.wantedWidth, 6 * Theme.fontSize + 2 * Theme.pillPaddingSide)
+        : pill.wantedWidth
+
+    // Cuts the pill to `width`; with none given it has its own width again.
+    function squeeze(width) {
+        if (pill.squeezable !== null)
+            pill.squeezable.maxWidth = width === undefined ? Infinity : width - 2 * Theme.pillPaddingSide;
+    }
+
     readonly property bool hovered: hoverHandler.hovered
     // The parent row draws one GroupBackground when it has enough pills; the
     // individual fill and rim then fade away so the row reads as one capsule.
@@ -29,8 +59,9 @@ Rectangle {
     Behavior on color { enabled: !Looks.restyling; ColorAnimation { duration: Theme.motionSlow } }
     Behavior on border.width { enabled: !Looks.restyling; NumberAnimation { duration: Theme.motionSlow } }
 
-    // Visibility changes (a media player appears, the title empties, a pill is
-    // hidden) change how crowded the row is; let it recount and merge/unmerge.
+    // The one pill that shows and hides in place (the bar's marker for the
+    // pills it leaves out) changes how crowded its row is; let it recount and
+    // merge/unmerge.
     onVisibleChanged: if (parent && parent.recount) parent.recount()
 
     HoverHandler {

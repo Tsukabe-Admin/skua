@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Services.SystemTray
 import "../singletons"
+import "../singletons/pillfit.js" as PillFit
 
 // All the bar's pills and those of the plugins, their layout rows, and group
 // islands for one screen.
@@ -8,9 +9,11 @@ import "../singletons"
 // when hot-swapping between Pills and Frame hosts.
 //
 // Which pill sits in which of the three rows, and in what order, comes from
-// BarConfig.layout; hidden pills stay alive in pillStore. Reparenting keeps the
-// pill objects themselves, so their timers, sockets and scroll state survive a
-// move — the rows hold no children of their own.
+// BarConfig.layout; hidden pills stay alive in pillStore, and so do the ones
+// that have nothing to show and the ones the bar has no room for (`fit`).
+// Reparenting keeps the pill objects themselves, so their timers, sockets and
+// scroll state survive a move — the rows hold no children of their own, but
+// for the marker of the pills left out.
 Item {
     id: content
 
@@ -35,6 +38,7 @@ Item {
 
     PillRow {
         id: leftRow
+        snap: content.fit.tight
         anchors.left: parent.left
         anchors.leftMargin: Theme.barPadding
         anchors.verticalCenter: parent.verticalCenter
@@ -45,6 +49,8 @@ Item {
         // Keep the centre group between the side groups. On a wide bar this is
         // exactly the centred position; on a narrow output — or when the tray
         // grows — it slides instead of drawing pills on top of the right group.
+        // `fit` sees to it that the three groups have the room for that.
+        snap: content.fit.tight
         readonly property real preferredX: (content.width - width) / 2
         readonly property real leftLimit: leftRow.x + leftRow.width + Theme.pillSpacing
         readonly property real rightLimit: rightRow.x - width - Theme.pillSpacing
@@ -54,9 +60,29 @@ Item {
 
     PillRow {
         id: rightRow
+        snap: content.fit.tight
         anchors.right: parent.right
         anchors.rightMargin: Theme.barPadding
         anchors.verticalCenter: parent.verticalCenter
+
+        // Stands in for the pills the bar has no room for (`fit`): it says how
+        // many, and a click opens the Layout tab, which names them and is
+        // where a pill is moved or switched off. Not a pill of the layout: it
+        // is this group's own first child, never moved, and applyLayout puts
+        // the layout's pills after it. The count is the item's: inside a Pill,
+        // `content` is the Pill's own.
+        Pill {
+            id: morePill
+            visible: moreItem.count > 0
+            BarItem {
+                id: moreItem
+                readonly property int count: content.placedOut.length
+                text: "+" + moreItem.count
+                fg: Theme.t2
+                onClicked: content.openSettings("layout")
+                onRightClicked: content.openSettings("layout")
+            }
+        }
     }
 
     // Where every pill is declared, and where the hidden ones stay. Invisible,
@@ -85,7 +111,9 @@ Item {
 
         Pill {
             id: titlePill
-            visible: titleItem.hasWindow
+            present: titleItem.hasWindow
+            squeezable: titleItem
+            optional: true
             WindowTitle {
                 id: titleItem
                 output: content.screenName
@@ -104,7 +132,7 @@ Item {
 
         Pill {
             id: weatherPill
-            visible: Weather.available
+            present: Weather.available
             WeatherPill {
                 id: weatherItem
                 onClicked: {
@@ -116,7 +144,8 @@ Item {
 
         Pill {
             id: mediaPill
-            visible: mediaItem.hasPlayer
+            present: mediaItem.hasPlayer
+            squeezable: mediaItem
             MprisPill {
                 id: mediaItem
                 onClicked: Popups.toggle("media", content.screenName)
@@ -127,7 +156,7 @@ Item {
         // engine has written a status.json, so a missing plugin costs no space).
         Pill {
             id: pokePill
-            visible: Poke.available
+            present: Poke.available
             PokePill {
                 launch: () => {
                     Compositor.focusMonitor(content.screenName);
@@ -139,7 +168,7 @@ Item {
 
         Pill {
             id: updatesPill
-            visible: Updates.available
+            present: Updates.available
             UpdatesPill {
                 id: updatesItem
                 onClicked: {
@@ -172,7 +201,7 @@ Item {
 
         Pill {
             id: micPill
-            visible: micItem.available
+            present: micItem.available
             Microphone {
                 id: micItem
             }
@@ -180,7 +209,7 @@ Item {
 
         Pill {
             id: keyboardPill
-            visible: keyboardItem.available
+            present: keyboardItem.available
             KeyboardPill {
                 id: keyboardItem
             }
@@ -188,7 +217,7 @@ Item {
 
         Pill {
             id: batteryPill
-            visible: batteryItem.available
+            present: batteryItem.available
             Battery {
                 id: batteryItem
                 onClicked: {
@@ -200,7 +229,7 @@ Item {
 
         Pill {
             id: trayPill
-            visible: SystemTray.items.values.length > 0
+            present: SystemTray.items.values.length > 0
             Tray {
                 screenInfo: content.screenInfo
             }
@@ -257,11 +286,18 @@ Item {
         // Tern pill (shown only when the tern app is installed): right-click moves it to the next group (saved in bar.json).
         Pill {
             id: ternPill
-            visible: Tern.installed
+            present: Tern.installed
             TernPill {
                 launch: () => content.ternLaunchRequested(ternPill)
                 cycleSide: () => BarConfig.cycleTernPillSide()
             }
+        }
+
+        // The marker's item (morePill) with two digits: the room `fit` keeps
+        // for the marker, known before any pill is left out.
+        BarItem {
+            id: moreProbe
+            text: "+88"
         }
 
         // One pill for each plugin (singletons/Plugins.qml), holding what the
@@ -284,7 +320,7 @@ Item {
                 required property var modelData
                 readonly property string pluginId: pluginPill.modelData.pluginId
 
-                visible: pluginPill.modelData.available && pluginItem.item !== null
+                present: pluginPill.modelData.available && pluginItem.item !== null
 
                 Loader {
                     id: pluginItem
@@ -302,6 +338,86 @@ Item {
                 }
             }
         }
+    }
+
+    // What the pills ask for against the room the bar has (pillfit.js): which
+    // are cut and which are left out, so that no group is drawn over another.
+    // It is worked out from what the pills ask for, never from where they are
+    // or whether they show, so the answer cannot change what it was made from.
+    // A cut is made at once. A pill that is left out, or comes back, is moved
+    // by applyLayout like one that is switched off, and so is one that gets or
+    // loses what it shows: also at once, so that no frame shows groups that no
+    // longer fit, but never between two pills the plugin Repeater is making
+    // (see onPillsChanged).
+    //
+    // `fitBefore` holds the answer the bar had when it was last at rest, which
+    // keeps a pill that went from coming back until there is room to spare
+    // (pillfit.js, rule 4). At rest: `fit` has not been worked out again for a
+    // quarter of a second. A width that glides has it worked out on every
+    // frame, and those answers are not kept: what the bar settles on follows
+    // from where it was at rest and where it is now, not from the frames in
+    // between. The field is written and the object stays, so `fit` is not
+    // worked out again for its own answer.
+    readonly property var fitBefore: ({ answer: null })
+    Timer {
+        id: fitRest
+        interval: 250
+        onTriggered: content.fitBefore.answer = content.fit
+    }
+    readonly property var fit: PillFit.fit(content.fitRows(), {
+        room: content.width - 2 * Theme.barPadding,
+        gap: Theme.pillSpacing,
+        spacing: Theme.pillSpacing,
+        mergeAt: Theme.isFramed ? Infinity : Theme.pillMergeThreshold,
+        mark: moreProbe.implicitWidth + 2 * Theme.pillPaddingSide,
+        slack: 2 * Theme.fontSize
+    }, content.fitBefore.answer)
+    onFitChanged: {
+        fitRest.restart();
+        for (const id in content.pills)
+            content.pills[id].squeeze(content.fit.caps[id]);
+        if (content.placement() === content.placed)
+            return;
+        for (let i = 0; i < pluginPills.count; i++) {
+            if (!pluginPills.itemAt(i)) {
+                Qt.callLater(content.applyLayout);
+                return;
+            }
+        }
+        content.applyLayout();
+    }
+    // What applyLayout last put on the three groups (`placement`), and the
+    // pills it left out that the marker stands for.
+    property string placed: ""
+    property var placedOut: []
+
+    // Whether pill `id` belongs on the bar when there is no room for the pills
+    // `off`: it is switched on and has something to show.
+    function onBar(id, off) {
+        const pill = content.pills[id];
+        return !!pill && pill.present && !BarConfig.isHidden(id) && off.indexOf(id) === -1;
+    }
+
+    // The pills that belong on the three groups now, as one text to compare.
+    function placement() {
+        const off = content.fit.gone.concat(content.fit.out);
+        return BarConfig.sides.map((side) => (BarConfig.layout[side] || []).filter((id) => content.onBar(id, off)).join(" ")).join("|");
+    }
+
+    // The pills of each group that have something to show, in the layout's
+    // order, with the width each asks for and the least it can be cut to.
+    function fitRows() {
+        const rows = {};
+        for (const side of BarConfig.sides) {
+            rows[side] = [];
+            const list = BarConfig.layout[side] || [];
+            for (let i = 0; i < list.length; i++) {
+                const pill = content.pills[list[i]];
+                if (pill && pill.present && !BarConfig.isHidden(list[i]))
+                    rows[side].push({ id: list[i], width: pill.wantedWidth, min: pill.leastWidth, optional: pill.optional });
+            }
+        }
+        return rows;
     }
 
     // Goes up with every plugin pill the Repeater makes or removes, which is
@@ -365,7 +481,8 @@ Item {
         height: 0
     }
 
-    // Place every pill from BarConfig.layout. Detaching everything first
+    // Place every pill from BarConfig.layout: on its row when it belongs on the
+    // bar (onBar), in pillStore otherwise. Detaching everything first
     // matters: setting an Item's parent to the one it already has does nothing
     // in Qt, so a pill that only changed slot inside its row would never move.
     // Staging shown pills in reverse order (n-1 .. 0) ensures QtQuick's LIFO
@@ -373,13 +490,14 @@ Item {
     // sync, so each sibling's predecessor QSGNode is already in the row's
     // container node when QSGNode::insertChildNodeAfter runs.
     function applyLayout() {
+        const off = content.fit.gone.concat(content.fit.out);
         for (const side of BarConfig.sides) {
             const list = BarConfig.layout[side] || [];
             for (let i = list.length - 1; i >= 0; i--) {
                 const id = list[i];
                 const pill = content.pills[id];
                 if (pill)
-                    pill.parent = BarConfig.isHidden(id) ? pillStore : staging;
+                    pill.parent = content.onBar(id, off) ? staging : pillStore;
             }
         }
         for (const id of BarConfig.pillIds) {
@@ -392,11 +510,13 @@ Item {
             const list = BarConfig.layout[side] || [];
             for (let i = 0; i < list.length; i++) {
                 const id = list[i];
-                const pill = content.pills[id];
-                if (pill && !BarConfig.isHidden(id))
-                    pill.parent = row;
+                if (content.onBar(id, off))
+                    content.pills[id].parent = row;
             }
         }
+        content.placed = content.placement();
+        content.placedOut = content.fit.out;
+        BarConfig.setNoRoom(content.screenName, off);
     }
 
     // Open the settings page on the screen this bar is on (the compositor places
@@ -411,6 +531,7 @@ Item {
         applyLayout();
         Launcher.registerPill(content.screenName, launcherPill);
     }
+    Component.onDestruction: BarConfig.setNoRoom(content.screenName, [])
 
     Connections {
         target: BarConfig

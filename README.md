@@ -288,7 +288,12 @@ which part of the bar, edit `matugen/palette.json`.
 - **Rearrange the bar:** open the settings page — the gear in the tools pill, a right-click on the
   launcher, or Mod+B — then drag a pill to another group or click it to show/hide it. A pill that is
   switched on but not on the bar right now says why after its name ("No player", "No battery",
-  "Not set up"). **Reset layout** also shows every hidden pill again, so it asks for a second
+  "Not set up"). When the pills need more room than a screen has, no group is drawn over another:
+  the window title and the media title are cut short first, and the window title goes when there
+  is no room for a few letters of it; then pills are left out, those nearest the middle of the bar
+  first, and a **+2** pill in the right group says how many (click it for this tab, where they
+  are marked "No room"). The pills at the two ends of the bar stay longest, so the order here
+  decides what goes. **Reset layout** also shows every hidden pill again, so it asks for a second
   click. In the settings window Tab moves through the controls, Space or Enter presses one, and
   Left and Right move a slider. Every change
   lands in `~/.config/skua/bar.json`, and the page applies to all screens at once. Right-clicking the Tern pill

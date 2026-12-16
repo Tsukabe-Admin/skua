@@ -24,9 +24,15 @@ Item {
     // therefore constrained to the item's *current* width and elides while the
     // capsule catches up, so a growing title never renders outside the pill.
     readonly property int sidePadding: 9
+    // The width the text asks for, before any gliding, and the most the bar
+    // has for the item when it is short of room (Pill.squeeze): the label is
+    // cut with "…" at once, without gliding there over a neighbour.
+    readonly property real naturalWidth: label.implicitWidth + 2 * root.sidePadding
+    property real maxWidth: Infinity
 
-    implicitWidth: label.implicitWidth + 2 * root.sidePadding
+    implicitWidth: root.naturalWidth
     implicitHeight: Theme.pillHeight - 2 * Theme.pillPadding
+    width: Math.min(root.implicitWidth, root.maxWidth)
 
     Behavior on implicitWidth {
         NumberAnimation {

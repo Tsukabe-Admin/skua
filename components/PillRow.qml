@@ -10,6 +10,10 @@ Row {
 
     property int visiblePills: 0
     readonly property bool merged: !Theme.isFramed && visiblePills >= Theme.pillMergeThreshold
+    // Set by the bar while its groups fit only just (BarContent.fit): the
+    // spacing then changes at once, since a row that closes its gaps slowly is
+    // for that moment wider than the room it was given.
+    property bool snap: false
 
     function recount() {
         let n = 0;
@@ -22,7 +26,7 @@ Row {
 
     spacing: merged ? 0 : Theme.pillSpacing
     Behavior on spacing {
-        enabled: !Looks.restyling
+        enabled: !Looks.restyling && !rowRoot.snap
         NumberAnimation { duration: Theme.motionSlow; easing.type: Easing.OutCubic }
     }
 
