@@ -10,7 +10,8 @@ import "../singletons/pillfit.js" as PillFit
 //
 // Which pill sits in which of the three rows, and in what order, comes from
 // BarConfig.layout; hidden pills stay alive in pillStore, and so do the ones
-// that have nothing to show and the ones the bar has no room for (`fit`).
+// that have nothing to show. The ones the bar has no room for (`fit`) are in
+// overflowBox, which the card under their marker shows.
 // Reparenting keeps the pill objects themselves, so their timers, sockets and
 // scroll state survive a move — the rows hold no children of their own, but
 // for the marker of the pills left out.
@@ -66,11 +67,12 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
 
         // Stands in for the pills the bar has no room for (`fit`): it says how
-        // many, and a click opens the Layout tab, which names them and is
-        // where a pill is moved or switched off. Not a pill of the layout: it
-        // is this group's own first child, never moved, and applyLayout puts
-        // the layout's pills after it. The count is the item's: inside a Pill,
-        // `content` is the Pill's own.
+        // many, and a click opens the card that holds them (the "overflow"
+        // popup, views/OverflowView.qml). A right-click opens the Layout tab,
+        // which names them and is where a pill is moved or switched off. Not a
+        // pill of the layout: it is this group's own first child, never moved,
+        // and applyLayout puts the layout's pills after it. The count is the
+        // item's: inside a Pill, `content` is the Pill's own.
         Pill {
             id: morePill
             visible: moreItem.count > 0
@@ -79,7 +81,7 @@ Item {
                 readonly property int count: content.placedOut.length
                 text: "+" + moreItem.count
                 fg: Theme.t2
-                onClicked: content.openSettings("layout")
+                onClicked: Popups.toggle("overflow", content.screenName)
                 onRightClicked: content.openSettings("layout")
             }
         }
@@ -300,6 +302,70 @@ Item {
             text: "+88"
         }
 
+        // The pills the bar has no room for (`fit`), in the layout's order and
+        // wrapped into lines. The view of the card under the marker takes it
+        // in for as long as that view exists (overflowHost), and shows it when
+        // the card is open. The pills in it are the bar's own, and do there
+        // what they do on the bar.
+        //
+        // Each pill's place is worked out from the widest it has been since
+        // the card was opened or the pills here last changed, not from how
+        // wide it is now. A readout that is a digit wider and narrower again
+        // every few seconds would otherwise send the pills after it to the
+        // next line and back, from under the pointer. Each opening starts
+        // afresh, so that one long title does not keep its room for good.
+        Item {
+            id: outBox
+
+            // No wider than this: more pills wrap, and a long media title is
+            // cut to it (onFitChanged).
+            readonly property real cap: Math.max(120,
+                Math.min(420, content.width - 4 * Theme.barPadding, content.overflowRoom))
+            // The widest each pill here has been, in their order.
+            property var widest: []
+            // What the places follow from: how wide each pill is, and the room.
+            readonly property string asks: {
+                let all = String(outBox.cap);
+                for (let i = 0; i < outBox.children.length; i++)
+                    all += " " + Math.ceil(outBox.children[i].width);
+                return all;
+            }
+
+            function place() {
+                const gap = Theme.pillSpacing;
+                let x = 0;
+                let y = 0;
+                let line = 0;
+                let wide = 0;
+                for (let i = 0; i < outBox.children.length; i++) {
+                    const pill = outBox.children[i];
+                    const room = Math.max(outBox.widest[i] || 0, Math.ceil(pill.width));
+                    outBox.widest[i] = room;
+                    if (x > 0 && x + room > outBox.cap) {
+                        x = 0;
+                        y += line + gap;
+                        line = 0;
+                    }
+                    pill.x = x;
+                    pill.y = y;
+                    x += room + gap;
+                    line = Math.max(line, pill.height);
+                    wide = Math.max(wide, x - gap);
+                }
+                outBox.width = wide;
+                outBox.height = y + line;
+            }
+
+            function placeAfresh() {
+                outBox.widest = [];
+                outBox.place();
+            }
+
+            onAsksChanged: outBox.place()
+            onChildrenChanged: outBox.placeAfresh()
+            onCapChanged: content.cut()
+        }
+
         // One pill for each plugin (singletons/Plugins.qml), holding what the
         // plugin gives as its `pill`. A click opens the plugin's view, if it
         // has one, as a click on the media pill opens the player.
@@ -372,10 +438,15 @@ Item {
         mark: moreProbe.implicitWidth + 2 * Theme.pillPaddingSide,
         slack: 2 * Theme.fontSize
     }, content.fitBefore.answer)
+    // Cuts each pill to what `fit` gives it: on the bar to its cap, in
+    // overflowBox to the box's width.
+    function cut() {
+        for (const id in content.pills)
+            content.pills[id].squeeze(content.fit.out.indexOf(id) !== -1 ? outBox.cap : content.fit.caps[id]);
+    }
     onFitChanged: {
         fitRest.restart();
-        for (const id in content.pills)
-            content.pills[id].squeeze(content.fit.caps[id]);
+        content.cut();
         if (content.placement() === content.placed)
             return;
         for (let i = 0; i < pluginPills.count; i++) {
@@ -390,6 +461,27 @@ Item {
     // pills it left out that the marker stands for.
     property string placed: ""
     property var placedOut: []
+    // Whether their card is open on this bar's screen. It has nothing to hold
+    // once every pill has room again.
+    readonly property bool overflowOpen: Popups.open === "overflow" && Popups.screenName === content.screenName
+    onOverflowOpenChanged: {
+        if (content.overflowOpen)
+            outBox.placeAfresh();
+    }
+    onPlacedOutChanged: {
+        if (content.placedOut.length === 0 && content.overflowOpen)
+            Popups.close();
+    }
+
+    // The pills the bar has no room for, as the card under the marker shows
+    // them, and the item of that card's view they are in
+    // (views/OverflowView.qml sets it); null while there is no such view.
+    readonly property Item overflowBox: outBox
+    property Item overflowHost: null
+    onOverflowHostChanged: outBox.parent = content.overflowHost !== null ? content.overflowHost : pillStore
+    // The room that view has for them: a card or a drawer can be narrower
+    // than the bar is wide.
+    property real overflowRoom: Infinity
 
     // Whether pill `id` belongs on the bar when there is no room for the pills
     // `off`: it is switched on and has something to show.
@@ -398,16 +490,31 @@ Item {
         return !!pill && pill.present && !BarConfig.isHidden(id) && off.indexOf(id) === -1;
     }
 
-    // Whether pill `id` is one the marker stands for: it would be on the bar
-    // if the bar had room for it (`out`, the pills `fit` leaves out).
+    // Whether pill `id` belongs in overflowBox: it would be on the bar if the
+    // bar had room for it (`out`, the pills `fit` leaves out).
     function inOverflow(id, out) {
         return out.indexOf(id) !== -1 && content.onBar(id, []);
     }
 
-    // The pills that belong on the three groups now, and after them those the
-    // marker stands for, as one text to compare. A pill that gets or loses
+    // Whether `pill` is on one of the three groups now, or in overflowBox.
+    function isPlaced(pill) {
+        return !!pill && (pill.parent === leftRow || pill.parent === centerRow || pill.parent === rightRow
+            || pill.parent === outBox);
+    }
+
+    // The first of `pills` that is; the last of them when none is.
+    function firstPlaced(pills) {
+        for (const pill of pills) {
+            if (content.isPlaced(pill))
+                return pill;
+        }
+        return pills[pills.length - 1];
+    }
+
+    // The pills that belong on the three groups now, and after them those
+    // that belong in overflowBox, as one text to compare. A pill that gets
     // something to show while the bar has no room for it changes no group,
-    // and still changes the marker's count and the Layout tab's "No room".
+    // and still has to be moved and counted.
     function placement() {
         const out = content.fit.out;
         const off = content.fit.gone.concat(out);
@@ -459,19 +566,23 @@ Item {
         system: systemPill, tern: ternPill
     })
 
+    // The pill a popup opens under. When that pill is not on the bar because
+    // the bar has no room for it, the popup opens under the marker, which is
+    // where its pill was clicked (in the marker's card).
     function anchorForPopup(name) {
-        if (name === "calendar") {
-            if (content.calPreferredAnchor && content.calPreferredAnchor.visible)
-                return content.calPreferredAnchor;
-            return (!BarConfig.isHidden("clock") && clockPill.visible) ? clockPill : weatherPill;
-        }
+        if (name === "overflow")
+            return morePill;
+        const pill = content.pillForPopup(name);
+        return pill && pill.parent === outBox ? morePill : pill;
+    }
+
+    function pillForPopup(name) {
+        if (name === "calendar")
+            return content.firstPlaced([content.calPreferredAnchor, clockPill, weatherPill]);
         if (name === "media")
             return mediaPill;
-        if (name === "quick") {
-            if (content.quickPreferredAnchor && content.quickPreferredAnchor.visible)
-                return content.quickPreferredAnchor;
-            return systemPill;
-        }
+        if (name === "quick")
+            return content.firstPlaced([content.quickPreferredAnchor, systemPill]);
         if (name === "notifications")
             return systemPill;
         // A plugin's view opens under the plugin's pill.
@@ -494,22 +605,29 @@ Item {
     }
 
     // Place every pill from BarConfig.layout: on its row when it belongs on the
-    // bar (onBar), in pillStore otherwise. Detaching everything first
+    // bar (onBar), in overflowBox when the bar has no room for it (inOverflow),
+    // in pillStore otherwise. Detaching everything first
     // matters: setting an Item's parent to the one it already has does nothing
     // in Qt, so a pill that only changed slot inside its row would never move.
     // Staging shown pills in reverse order (n-1 .. 0) ensures QtQuick's LIFO
     // dirtyItemList pops them in forward order (0 .. n-1) during scene-graph
     // sync, so each sibling's predecessor QSGNode is already in the row's
-    // container node when QSGNode::insertChildNodeAfter runs.
+    // container node when QSGNode::insertChildNodeAfter runs. The pills of
+    // overflowBox are staged with them: its card may be on screen. A pill
+    // that was on a lower line of overflowBox would stay that far down on a
+    // group, which only sets where its pills are from left to right.
     function applyLayout() {
-        const off = content.fit.gone.concat(content.fit.out);
+        const out = content.fit.out;
+        const off = content.fit.gone.concat(out);
         for (const side of BarConfig.sides) {
             const list = BarConfig.layout[side] || [];
             for (let i = list.length - 1; i >= 0; i--) {
                 const id = list[i];
                 const pill = content.pills[id];
-                if (pill)
-                    pill.parent = content.onBar(id, off) ? staging : pillStore;
+                if (!pill)
+                    continue;
+                pill.y = 0;
+                pill.parent = content.onBar(id, off) || content.inOverflow(id, out) ? staging : pillStore;
             }
         }
         for (const id of BarConfig.pillIds) {
@@ -524,6 +642,8 @@ Item {
                 const id = list[i];
                 if (content.onBar(id, off))
                     content.pills[id].parent = row;
+                else if (content.inOverflow(id, out))
+                    content.pills[id].parent = outBox;
             }
         }
         content.placed = content.placement();

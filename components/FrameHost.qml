@@ -619,6 +619,7 @@ Scope {
                 case "media": return mediaLoader.item;
                 case "quick": return quickLoader.item;
                 case "notifications": return notifyLoader.item;
+                case "overflow": return overflowLoader.item;
                 default:
                     // A plugin's view: its slot is the one of that kind.
                     for (let i = 0; i < pluginSlots.count; i++) {
@@ -839,6 +840,29 @@ Scope {
                                     NotificationsView {
                                         screenInfo: root.screenInfo
                                         active: root.drawerOpen && root.displayKind === "notifications"
+                                    }
+                                }
+                            }
+
+                            // The pills the bar has no room for. This view
+                            // stays loaded, with the pills in it, and shows
+                            // them when another slot would be loaded: they
+                            // are not moved into a view that is just opening
+                            // (views/OverflowView.qml).
+                            DrawerSlot {
+                                id: overflowLoader
+                                kind: "overflow"
+                                host: root
+                                active: true
+                                sourceComponent: Component {
+                                    OverflowView {
+                                        screenInfo: root.screenInfo
+                                        active: root.drawerOpen && root.displayKind === "overflow"
+                                        bar: root.barContent
+                                        shown: root.drawerVis
+                                            && (root.displayKind === "overflow" || root.fadingKind === "overflow")
+                                        // Between the frame's two corners, where a drawer can be.
+                                        room: frameScope.winW - 2 * frameScope.drawerMinX
                                     }
                                 }
                             }

@@ -291,8 +291,10 @@ which part of the bar, edit `matugen/palette.json`.
   "Not set up"). When the pills need more room than a screen has, no group is drawn over another:
   the window title and the media title are cut short first, and the window title goes when there
   is no room for a few letters of it; then pills are left out, those nearest the middle of the bar
-  first, and a **+2** pill in the right group says how many (click it for this tab, where they
-  are marked "No room"). The pills at the two ends of the bar stay longest, so the order here
+  first, and a **+2** pill in the right group says how many. Click it for a card that holds
+  them: they work there as they do on the bar, and what one of them opens (the calendar, a
+  plugin's view) opens under the **+2** pill. Right-click it for this tab, where they are marked
+  "No room". The pills at the two ends of the bar stay longest, so the order here
   decides what goes. **Reset layout** also shows every hidden pill again, so it asks for a second
   click. In the settings window Tab moves through the controls, Space or Enter presses one, and
   Left and Right move a slider. Every change

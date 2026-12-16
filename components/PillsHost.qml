@@ -62,6 +62,11 @@ PanelWindow {
         screenInfo: bar.screenInfo
         anchorItem: bar.barContent ? bar.barContent.anchorForPopup("notifications") : null
     }
+    OverflowPopup {
+        screenInfo: bar.screenInfo
+        barContent: bar.barContent
+        anchorItem: bar.barContent ? bar.barContent.anchorForPopup("overflow") : null
+    }
     // And one card for each plugin that has a view.
     Variants {
         model: Plugins.withView

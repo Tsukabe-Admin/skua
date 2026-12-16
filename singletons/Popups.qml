@@ -5,10 +5,11 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // Which of the bar's popups is open — "calendar", "quick" (quick settings),
-// "media", "notifications" (the notification centre), a plugin's id (its view,
-// singletons/Plugins.qml) or "" — and on which screen. One at a time: opening
-// one closes the others and the launcher. Each bar shows a popup only when
-// `screenName` is its own screen.
+// "media", "notifications" (the notification centre), "overflow" (the pills
+// the bar has no room for), a plugin's id (its view, singletons/Plugins.qml)
+// or "" — and on which screen. One at a time: opening one closes the others
+// and the launcher. Each bar shows a popup only when `screenName` is its own
+// screen.
 Singleton {
     id: root
 
@@ -16,7 +17,7 @@ Singleton {
     property string screenName: ""
     // The names `open` takes for the bar's own popups. A plugin's view is open
     // under the plugin's id, so no plugin can have one of these as its id.
-    readonly property var ownNames: ["calendar", "quick", "media", "notifications"]
+    readonly property var ownNames: ["calendar", "quick", "media", "notifications", "overflow"]
     // Selected MPRIS player's dbusName when multiple players are active.
     property string preferredPlayer: ""
     // Active bottom-docked OSD spans by key ("volume" / "brightness" / "notice") -> { screenName, spanWidth }.
