@@ -398,10 +398,22 @@ Item {
         return !!pill && pill.present && !BarConfig.isHidden(id) && off.indexOf(id) === -1;
     }
 
-    // The pills that belong on the three groups now, as one text to compare.
+    // Whether pill `id` is one the marker stands for: it would be on the bar
+    // if the bar had room for it (`out`, the pills `fit` leaves out).
+    function inOverflow(id, out) {
+        return out.indexOf(id) !== -1 && content.onBar(id, []);
+    }
+
+    // The pills that belong on the three groups now, and after them those the
+    // marker stands for, as one text to compare. A pill that gets or loses
+    // something to show while the bar has no room for it changes no group,
+    // and still changes the marker's count and the Layout tab's "No room".
     function placement() {
-        const off = content.fit.gone.concat(content.fit.out);
-        return BarConfig.sides.map((side) => (BarConfig.layout[side] || []).filter((id) => content.onBar(id, off)).join(" ")).join("|");
+        const out = content.fit.out;
+        const off = content.fit.gone.concat(out);
+        const lists = BarConfig.sides.map((side) => BarConfig.layout[side] || []);
+        return lists.map((list) => list.filter((id) => content.onBar(id, off)).join(" ")).join("|")
+            + "||" + lists.map((list) => list.filter((id) => content.inOverflow(id, out)).join(" ")).join("|");
     }
 
     // The pills of each group that have something to show, in the layout's
