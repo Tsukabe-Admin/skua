@@ -33,6 +33,10 @@
 //    the answer is worked out afresh, as if the bar had just started. And an
 //    optional pill is back at once, without room to spare, when other pills
 //    have gone or come back since it went.
+//    What is kept away never breaks the order of rule 3: a pill comes back
+//    only when no pill of its own group that stands further from the middle
+//    of the bar is away. A group's left-out pills are always those at its
+//    inner end, whatever went before.
 
 // A group's width with its pills at their "width" or their "min". A group of
 // `mergeAt` pills or more is one island and has no spacing, unless `open` asks
@@ -73,6 +77,25 @@ function widest(kept, own, opts) {
             from = side;
     }
     return from;
+}
+
+// Whether every pill that stands further from the middle of the bar than the
+// left-out pill `id`, in its group, is on the bar: of a group's left-out
+// pills, the one that may come back. The left and the centre group give
+// their last pill first, the right group its first.
+function outermost(rows, out, id) {
+    for (const side of ["left", "center", "right"]) {
+        const pills = rows[side];
+        const at = pills.findIndex((pill) => pill.id === id);
+        if (at === -1)
+            continue;
+        for (let i = side === "right" ? at + 1 : 0; i < (side === "right" ? pills.length : at); i++) {
+            if (out.indexOf(pills[i].id) !== -1)
+                return false;
+        }
+        return true;
+    }
+    return false;
 }
 
 // rows: { left, center, right }, each the pills of that group that have
@@ -134,8 +157,11 @@ function fit(rows, opts, before) {
     }
     // The pills that were left out before come back last first, each only
     // when what stands then has room to spare. That is after the others went:
-    // a wider pill that had to go just now may have made room for them.
+    // a wider pill that had to go just now may have made room for them, but
+    // not for one of its own group that stands nearer the middle than it.
     for (let i = was.out.length - 1; i >= 0; i--) {
+        if (!outermost(rows, out, was.out[i]))
+            continue;
         const fewer = out.filter((id) => id !== was.out[i]);
         if (!fits(gone, fewer, slack))
             break;

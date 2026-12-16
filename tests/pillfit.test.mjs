@@ -35,6 +35,14 @@ const drawn = (rows, o, answer) => {
         out.right.unshift(pill("", o.mark));
     return out;
 };
+// Whether each group's left-out pills are those at its end nearest the middle of the bar (the last of the left
+// and of the centre group, the first of the right one), with no pill on the bar between them.
+const fromTheMiddle = (rows, answer) => ["left", "center", "right"].every((side) => {
+    const away = rows[side].filter((p) => !p.optional).map((p) => answer.out.includes(p.id));
+    if (side !== "right")
+        away.reverse();
+    return !away.includes(false) || away.lastIndexOf(true) < away.indexOf(false);
+});
 
 test("pills that fit are left alone, to the pixel", () => {
     const rows = { left: [pill("launcher", 40), pill("title", 200, 78)], center: [pill("clock", 180)], right: [pill("system", 100)] };
@@ -190,6 +198,32 @@ test("a pill that has to go lets one that was left out before come back, so no m
     assert.deepEqual(answer.out, ["poke"]);
 });
 
+test("a pill does not come back past one of its own group that is away: the order on the bar decides what stays, whatever went before", () => {
+    const rows = (workspaces, volume = 53) => ({
+        left: [pill("launcher", 41), pill("workspaces", workspaces)],
+        center: [pill("clock", 217), pill("weather", 69)],
+        right: [pill("undef", 69), pill("ascii", 123), pill("volume", volume), pill("system", 102)],
+    });
+    // 87 + 292 + 365 + 12 = 756. Without the right group's first pill, and with the marker: 87 + 292 + 336 + 12
+    // = 727, to the pixel.
+    const o = opts(727, { slack: 26 });
+    let answer = fit(rows(40), o);
+    assert.deepEqual(answer.out, ["undef"]);
+    // The workspaces pill is one pixel wider (its screen has the focus). The next pill of the right group
+    // goes: 88 + 292 + 207 + 12 = 599. The first would fit again in the room that gives (674), but it stands
+    // nearer the middle than the one that just went, and stays away: the same as on a bar that had just started.
+    answer = fit(rows(41), o, answer);
+    assert.deepEqual(answer.out, ["undef", "ascii"]);
+    assert.deepEqual(fit(rows(41), o).out, ["undef", "ascii"]);
+    // The pixel back: 727 for the second pill has no room to spare.
+    answer = fit(rows(40), o, answer);
+    assert.deepEqual(answer.out, ["undef", "ascii"]);
+    // With 26 to spare (the volume pill 26 narrower: 701) the pill that went last is back, and the first one
+    // only after it: 730 without the marker does not fit.
+    answer = fit(rows(40, 27), o, answer);
+    assert.deepEqual(answer.out, ["undef"]);
+});
+
 test("when the pills ask for clearly more or less the answer is worked out afresh: a title that became short is back as soon as it fits", () => {
     const rows = (least) => ({ left: [pill("launcher", 40), pill("title", least === 78 ? 300 : least, least, true)], center: [pill("clock", 180)], right: [pill("resources", 130), pill("system", 100)] });
     const o = opts(540, { slack: 24 });
@@ -263,7 +297,7 @@ test("pills that grow and shrink by less than the room to spare change the bar a
         const state = (wide) => {
             const rows = {};
             for (const side of ["left", "center", "right"])
-                rows[side] = base[side].map((p) => wide && wider[p.id] ? pill(p.id, p.width + wider[p.id]) : p);
+                rows[side] = base[side].map((p) => wide && wider[p.id] ? pill(p.id, p.width + wider[p.id], p.width + wider[p.id], p.optional) : p);
             return rows;
         };
         const o = opts(100 + random(1900), { mergeAt: random(2) === 0 ? 4 : Infinity, spacing: 4 + random(3), slack: 24 });
@@ -279,6 +313,7 @@ test("pills that grow and shrink by less than the room to spare change the bar a
             const stands = drawn(rows, o, answer);
             assert.ok(need(stands, "width", o) <= o.room || stands.left.length + stands.center.length + stands.right.filter((p) => p.id !== "").length === 0, `round ${round} step ${step}: fits`);
             assert.ok(off(answer) <= most, `round ${round} step ${step}: ${seen[step]} leaves out more than ${most}`);
+            assert.ok(fromTheMiddle(rows, answer), `round ${round} step ${step}: ${seen[step]} is not each group's end nearest the middle`);
         }
         for (let step = 3; step < 8; step++)
             assert.equal(seen[step], seen[2], `round ${round}: ${seen.join(" ")}`);
@@ -331,6 +366,7 @@ test("whatever the pills ask for, what the bar draws fits, or nothing more can b
         const shown = drawn(rows, o, answer);
         const left = shown.left.length + shown.center.length + shown.right.filter((p) => p.id !== "").length;
         assert.ok(need(shown, "width", o) <= o.room || left === 0, `round ${round}: ${need(shown, "width", o)} in ${o.room}`);
+        assert.ok(fromTheMiddle(rows, answer), `round ${round}: ${JSON.stringify(answer.out)} is not each group's end nearest the middle`);
         // Nothing is cut or left out while everything fits as it is.
         if (need(rows, "width", o) <= o.room)
             assert.deepEqual([answer.caps, answer.gone, answer.out], [{}, [], []], `round ${round}`);
