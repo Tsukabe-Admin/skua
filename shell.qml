@@ -134,7 +134,7 @@ ShellRoot {
         }
     }
 
-    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|plugin ID|cycleLook|cycleStyle|close>
+    // quickshell ipc -c skua call bar <calendar|media|quickSettings|notifications|overflow|plugin ID|cycleLook|cycleStyle|close>
     IpcHandler {
         target: "bar"
 
@@ -152,6 +152,12 @@ ShellRoot {
 
         function notifications(): string {
             return shell.reply(Popups.toggle("notifications", Popups.focusedScreenName()));
+        }
+
+        // The card of the pills the bar has no room for, as a click on its
+        // "+N" pill opens it; refused where the bar has room for every pill.
+        function overflow(): string {
+            return shell.reply(Popups.toggle("overflow", Popups.focusedScreenName()));
         }
 
         // A plugin's view, by the plugin's id (its folder name in

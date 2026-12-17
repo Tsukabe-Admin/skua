@@ -317,6 +317,8 @@ Item {
         Item {
             id: outBox
 
+            // Its pills take keys (Pill.inCard, CardKeys).
+            readonly property bool holdsLeftOut: true
             // No wider than this: more pills wrap, and a long media title is
             // cut to it (onFitChanged).
             readonly property real cap: Math.max(120,
@@ -462,13 +464,15 @@ Item {
     property string placed: ""
     property var placedOut: []
     // Whether their card is open on this bar's screen. It has nothing to hold
-    // once every pill has room again.
+    // once every pill has room again, and cannot be opened then
+    // (Popups.leftOut).
     readonly property bool overflowOpen: Popups.open === "overflow" && Popups.screenName === content.screenName
     onOverflowOpenChanged: {
         if (content.overflowOpen)
             outBox.placeAfresh();
     }
     onPlacedOutChanged: {
+        Popups.reportLeftOut(content.screenName, content.placedOut.length);
         if (content.placedOut.length === 0 && content.overflowOpen)
             Popups.close();
     }
@@ -663,7 +667,10 @@ Item {
         applyLayout();
         Launcher.registerPill(content.screenName, launcherPill);
     }
-    Component.onDestruction: BarConfig.setNoRoom(content.screenName, [])
+    Component.onDestruction: {
+        BarConfig.setNoRoom(content.screenName, []);
+        Popups.reportLeftOut(content.screenName, 0);
+    }
 
     Connections {
         target: BarConfig

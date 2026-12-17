@@ -46,6 +46,9 @@ Rectangle {
     // The parent row draws one GroupBackground when it has enough pills; the
     // individual fill and rim then fade away so the row reads as one capsule.
     readonly property bool merged: parent !== null && parent.merged === true
+    // Whether the pill is in the card of the pills the bar has no room for
+    // (BarContent's overflowBox), where its items take keys (CardKeys).
+    readonly property bool inCard: parent !== null && parent.holdsLeftOut === true
     readonly property bool flat: Theme.isFramed || pill.merged
     readonly property bool plated: Theme.raised && Theme.isFramed && inner.children.length > 1
 

@@ -40,23 +40,31 @@ Row {
                 fillMode: Image.PreserveAspectFit
             }
 
+            // A click, or with `menu` a right-click. An item that is only a
+            // menu has nothing to activate, so its menu is what the main click
+            // is for.
+            function use(menu) {
+                const item = delegate.modelData;
+                if (menu || item.onlyMenu) {
+                    if (item.hasMenu)
+                        rootMenu.openFor(item.menu, delegate);
+                } else {
+                    item.activate();
+                }
+            }
+
             HoverHandler {
                 id: hover
             }
 
             TapHandler {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onTapped: (eventPoint, button) => {
-                    const item = delegate.modelData;
-                    // An item that is only a menu has nothing to activate, so
-                    // its menu is what the main click is for.
-                    if (button === Qt.RightButton || item.onlyMenu) {
-                        if (item.hasMenu)
-                            rootMenu.openFor(item.menu, delegate);
-                    } else {
-                        item.activate();
-                    }
-                }
+                onTapped: (eventPoint, button) => delegate.use(button === Qt.RightButton)
+            }
+
+            CardKeys {
+                onActivated: delegate.use(false)
+                onMenuAsked: delegate.use(true)
             }
         }
     }

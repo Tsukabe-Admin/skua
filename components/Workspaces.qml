@@ -336,6 +336,11 @@ Item {
                 anchors.fill: parent
                 onStepped: (delta) => root.step(delta)
             }
+
+            CardKeys {
+                onActivated: Compositor.focusWorkspace(chip.modelData.id)
+                onStepped: (delta) => root.step(delta)
+            }
         }
     }
 

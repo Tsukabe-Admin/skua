@@ -96,11 +96,12 @@ opens and closes the window many times a second.
 
 (If you already have a `binds { }` block, put those lines inside it instead. Other things a key can call:
 `launcher power`, `launcher close`, `bar calendar`, `bar media`, `bar quickSettings`, `bar notifications`,
-`bar close`, `bar cycleLook`, `bar cycleStyle`, `settings look`, `settings ascii`, `notifications clear`,
+`bar overflow`, `bar close`, `bar cycleLook`, `bar cycleStyle`, `settings look`, `settings ascii`, `notifications clear`,
 `notifications toggleDnd`, `tern open`, and `bar plugin <id>` for a [plugin](#plugins)'s view.)
 
 Each call prints one line: `ok`, or `refused:` and the reason when it did nothing (`tern open`
-without Tern, `bar media` with no player, a popup asked for under a fullscreen window). `bar cycleLook`
+without Tern, `bar media` with no player, `bar overflow` where every pill has room, a popup asked
+for under a fullscreen window). `bar cycleLook`
 prints the look it switched to, and `bar cycleStyle` the style. `quickshell ipc call` exits 0 either
 way, so a script reads that line.
 
@@ -293,10 +294,12 @@ which part of the bar, edit `matugen/palette.json`.
   is no room for a few letters of it; then pills are left out, those nearest the middle of the bar
   first, and a **+2** pill in the right group says how many. Click it for a card that holds
   them: they work there as they do on the bar, and what one of them opens (the calendar, a
-  plugin's view) opens under the **+2** pill. Right-click it for this tab, where they are marked
-  "No room". The pills at the two ends of the bar stay longest, so the order here
-  decides what goes. **Reset layout** also shows every hidden pill again, so it asks for a second
-  click. In the settings window Tab moves through the controls, Space or Enter presses one, and
+  plugin's view) opens under the **+2** pill. `quickshell ipc -c skua call bar overflow` opens the
+  card from a key. In the card Tab (or an arrow key) goes from pill to pill, Space or Enter clicks,
+  the Menu key or Shift+F10 right-clicks, and `+` and `-` do what the wheel does. Right-click the
+  **+2** pill for this tab, where they are marked "No room". The pills at the two ends of the bar
+  stay longest, so the order here decides what goes. **Reset layout** also shows every hidden pill
+  again, so it asks for a second click. In the settings window Tab moves through the controls, Space or Enter presses one, and
   Left and Right move a slider. Every change
   lands in `~/.config/skua/bar.json`, and the page applies to all screens at once. Right-clicking the Tern pill
   still hops it straight to the next group. Any other key can call the same thing:
@@ -460,7 +463,7 @@ BarPlugin {
 | `BarPlugin` property | what it is |
 |---|---|
 | `name` | the pill's name on the Layout tab |
-| `pill` | the pill's content. A `BarItem` gives you `text`, `fg` and the signals `clicked`, `rightClicked`, `middleClicked` and `scrolled`; with a `view`, a click opens and closes it |
+| `pill` | the pill's content. A `BarItem` gives you `text`, `fg` and the signals `clicked`, `rightClicked`, `middleClicked` and `scrolled`; with a `view`, a click opens and closes it. In the card of the pills that have no room, Tab reaches it and keys click it; give it `reachable: false` if a click does nothing |
 | `view` | what opens under the pill: an `Item` with an implicit width and height. If it has the properties `screenInfo` and `active` (plain ones, not `required`), the bar sets them to the screen it is on and to whether it is open |
 | `available`, `reason` | `available: false` takes the pill off the bar and keeps the view shut; `reason` says why on the Layout tab ("Not set up") |
 | `pluginId` | the folder's name, set by the bar: the pill's id in `bar.json` and for `BarConfig.isHidden(id)` |

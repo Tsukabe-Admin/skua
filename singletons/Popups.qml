@@ -97,6 +97,21 @@ Singleton {
         return first;
     }
 
+    // How many pills each screen's bar has no room for (the N of its "+N"
+    // pill), by screen name; a screen with none is not listed. The card under
+    // that pill holds them, and has nothing to show where there are none.
+    property var leftOut: ({})
+    function reportLeftOut(screenName, count) {
+        if (!screenName || (root.leftOut[screenName] || 0) === count)
+            return;
+        const next = Object.assign({}, root.leftOut);
+        if (count > 0)
+            next[screenName] = count;
+        else
+            delete next[screenName];
+        root.leftOut = next;
+    }
+
     // Opens `name` on `screenName`, or closes it when it is open there already.
     // Returns "" when it did so, else why it did nothing (an IPC call reports
     // that).
@@ -105,6 +120,10 @@ Singleton {
             root.open = "";
             return "";
         }
+        // A click can only ask for the card while its "+N" pill is there; a
+        // keybind can ask at any time.
+        if (name === "overflow" && !root.leftOut[screenName])
+            return "the bar on " + screenName + " has room for every pill";
         // The media card only shows while there is a player. Asked for without
         // one (over IPC; the pill is hidden then), "media" would be open with
         // nothing to see, and the card would appear by itself whenever a player

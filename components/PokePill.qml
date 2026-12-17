@@ -75,10 +75,12 @@ Item {
                     font.pixelSize: Theme.fontSize
                 }
 
+                // The keys are the whole pill's (below), as the clicks are.
                 BarItem {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.text
                     fg: root.tierColor(modelData.tier)
+                    reachable: false
                 }
             }
         }
@@ -93,12 +95,23 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: (mouse) => {
-            if (mouse.button === Qt.RightButton) {
-                if (root.menuRequested)
-                    root.menuRequested(root);
-            } else if (root.launch) {
+            if (mouse.button === Qt.RightButton)
+                root.openMenu();
+            else if (root.launch)
                 root.launch();
-            }
         }
+    }
+
+    function openMenu() {
+        if (root.menuRequested)
+            root.menuRequested(root);
+    }
+
+    CardKeys {
+        onActivated: {
+            if (root.launch)
+                root.launch();
+        }
+        onMenuAsked: root.openMenu()
     }
 }

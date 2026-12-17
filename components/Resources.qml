@@ -8,10 +8,12 @@ Row {
     BarItem {
         text: "󰍛 " + SysStats.cpuUsage + "%"
         fg: Theme.t2
+        reachable: false
     }
 
     BarItem {
         text: "󰘚 " + SysStats.memUsage + "%"
         fg: Theme.t2
+        reachable: false
     }
 }

@@ -19,6 +19,10 @@ Item {
     // The most wheel steps one touchpad swipe may make (WheelArea); 0 for no
     // limit.
     property int stepsPerSwipe: 0
+    // Whether Tab reaches the item while its pill is in the card of the pills
+    // the bar has no room for (CardKeys). False for one a click does nothing
+    // on.
+    property bool reachable: true
 
     // The width animates, but the label's text changes instantly; the label is
     // therefore constrained to the item's *current* width and elides while the
@@ -111,6 +115,13 @@ Item {
     WheelArea {
         anchors.fill: parent
         stepsPerSwipe: root.stepsPerSwipe
+        onStepped: (delta) => root.scrolled(delta)
+    }
+
+    CardKeys {
+        reachable: root.reachable
+        onActivated: root.clicked()
+        onMenuAsked: root.rightClicked()
         onStepped: (delta) => root.scrolled(delta)
     }
 }
