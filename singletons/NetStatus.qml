@@ -3,10 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "netlabel.js" as NetLabel
 
-// The network pill's data. Reuses the existing network-status.sh helper (same
-// JSON contract waybar consumed), but runs it once for the whole shell instead
-// of once per screen, and only while the pill is actually on the bar.
+// The network pill's data, once for the whole shell and only while the pill is
+// on the bar. skua-helper's network job (0.2.0 and later) says what changed
+// the moment the default route, its address or the Wi-Fi network changes,
+// and nothing in between. Without it (not installed, older, or not running)
+// scripts/network-status.sh runs every 4 s instead, as it always did: a shell
+// and some five programs each time.
 //
 // The mask is one state file ($XDG_STATE_HOME/skua/show_ip), so the pill
 // both watches it and re-reads right after its own toggle: a toggle from
@@ -25,6 +29,44 @@ Singleton {
 
     property bool recheck: false
 
+    // The job is used: the installed helper is known to be the one this bar
+    // expects, and the job runs or has not failed yet.
+    readonly property bool useHelper: netJob.wanted && (netJob.running || netJob.failures === 0)
+    // What the job last said (netlabel.js), null until it has.
+    property var helperStatus: null
+
+    // The pill from what the job said and whether the address is shown.
+    function show() {
+        if (!root.useHelper || root.helperStatus === null)
+            return;
+        const shown = NetLabel.label(root.helperStatus, root.ipShown === true);
+        root.netText = shown.text;
+        root.netClass = shown.cls;
+    }
+
+    onUseHelperChanged: {
+        if (root.useHelper)
+            root.show();
+        else if (root.wanted)
+            root.refresh();
+    }
+
+    HelperJob {
+        id: netJob
+        name: "network"
+        // An older helper has no such job; installedVersion is "" until known.
+        wanted: root.wanted && SkuaHelper.installedVersion !== "" && !SkuaHelper.outdated
+        onReceived: (message) => {
+            if (message.event === "status") {
+                root.helperStatus = message;
+                root.show();
+            } else if (message.event === "error") {
+                console.warn("skua-helper network:", message.message);
+            }
+        }
+        onStopped: root.helperStatus = null
+    }
+
     // Whether the IP is shown (the mask file exists), or null until the file has
     // been looked at once. Only a change after that first look is announced, so
     // starting the bar says nothing.
@@ -36,13 +78,16 @@ Singleton {
                 shown ? "IP address shown" : "IP address hidden");
         }
         root.ipShown = shown;
+        root.show();
     }
 
     function refresh() {
         // The poll looks at the mask file too: its watcher needs the state folder
         // to have existed when the bar started, which a fresh install's has not.
         maskFile.reload();
-        // A request that lands while the helper is still running (the toggle
+        if (root.useHelper)
+            return;
+        // A request that lands while the script is still running (the toggle
         // just exited, or the state file changed) must not be dropped.
         if (fetch.running)
             root.recheck = true;
@@ -99,8 +144,9 @@ Singleton {
     }
 
     // Every 4 s: the full refresh while the pill is on the bar, else only a look
-    // at the mask file. Its watcher cannot exist when the state folder appeared
-    // after the bar started (a first run), and Mod+P must still be confirmed.
+    // at the mask file (all a refresh is while the helper's job runs). Its
+    // watcher cannot exist when the state folder appeared after the bar started
+    // (a first run), and Mod+P must still be confirmed.
     Timer {
         interval: 4000
         repeat: true

@@ -9,6 +9,7 @@ process of its own, so one job failing never stops another.
 | `skua-helper bluetooth` | answers BlueZ's pairing questions (a PIN, a passkey, "does the device show 123456?") through the bar |
 | `skua-helper night-light` | warms the screens' colours (night light) through the compositor's gamma control |
 | `skua-helper clipboard` | keeps the clipboard history the launcher lists after `;`, and puts an entry back on the clipboard (replaces cliphist and wl-clipboard) |
+| `skua-helper network` | tells the bar the default route's interface, its address and the Wi-Fi name the moment one changes (replaces running `scripts/network-status.sh` every 4 s) |
 
 ```sh
 cargo install --path tools/skua-helper --root ~/.local    # from the repository's top folder
@@ -111,6 +112,22 @@ from another cliphist database (passed to cliphist as `-db-path`). A compositor 
 control gets an error line, and the job ends with status 3.
 
 The job's lines are described at the top of `src/clipboard/mod.rs`.
+
+## Network status
+
+While the network pill is on the bar, the bar runs `skua-helper network`
+(`singletons/NetStatus.qml`). The job listens on the kernel's routing socket, so it hears every
+change of a link, an address or a route, and then reads what `scripts/network-status.sh` read: the
+default route's interface (`/proc/net/route`, else `/proc/net/ipv6_route`), its address, whether it
+is wireless, and the Wi-Fi name (from the driver, else from NetworkManager). It writes
+`{"event":"status","online":true,"iface":…,"ip":…,"wireless":…,"ssid":…}` only when one of them
+changed, and looks once a minute besides. The bar words the pill itself (`singletons/netlabel.js`),
+so hiding or showing the IP needs nothing from the job. Without the helper, or with an older one,
+the bar runs the script every 4 s as before. `skua-helper network --once` prints one line and exits.
+
+The routes can be changed without touching your own network, in a network namespace of your own:
+`unshare -rn` gives a shell where `ip link add dummy0 type dummy`, `ip addr add` and
+`ip route add default` are allowed, and the job run there sees only those.
 
 ## Checking a change
 

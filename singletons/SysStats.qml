@@ -8,12 +8,13 @@ import Quickshell.Io
 // shell instead of one per screen, and no sampling at all while the pills are
 // off the bar.
 //
-// Reads go through `cat` rather than FileView: FileView.reload() does not
-// refresh synchronously, so deltas never moved there.
+// The two files are read by FileViews with blockAllReads (a few kilobytes the
+// kernel writes on the spot): without it reload() reads in the background and
+// text() still gives the read before (blockLoading only blocks the first
+// one), so the deltas never moved. It was `cat`, a program started every 3 s.
 Singleton {
     id: root
 
-    property string buffer: ""
     property real lastTotal: 0
     property real lastIdle: 0
     property bool haveBaseline: false
@@ -50,22 +51,23 @@ Singleton {
     }
 
     function sample() {
-        if (!sampler.running) {
-            root.buffer = "";
-            sampler.running = true;
-        }
+        statFile.reload();
+        memFile.reload();
+        root.parse(statFile.text() + memFile.text());
     }
 
-    Process {
-        id: sampler
-        command: ["cat", "/proc/stat", "/proc/meminfo"]
-        stdout: SplitParser {
-            onRead: (line) => root.buffer += line + "\n"
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.parse(root.buffer);
-            root.buffer = "";
-        }
+    FileView {
+        id: statFile
+        path: "/proc/stat"
+        blockAllReads: true
+        printErrors: false
+    }
+
+    FileView {
+        id: memFile
+        path: "/proc/meminfo"
+        blockAllReads: true
+        printErrors: false
     }
 
     Timer {

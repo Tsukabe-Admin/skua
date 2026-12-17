@@ -155,11 +155,11 @@ Each one is only needed for the part it powers; the rest of the bar works withou
 | `systemd` (`systemctl`, `loginctl`, `busctl`, `udevadm`) | Suspend, Reboot and Power off; Lock when swaylock is missing; finding the power-profile service; backlight uevents |
 | `power-profiles-daemon`, UPower | the power profile switch; the system battery pill (hidden on desktops without a battery) |
 | BlueZ | the Bluetooth tile; finding, pairing, connecting and forgetting devices |
-| Rust (`cargo`), once, to build `tools/skua-helper` | night light; clipboard history in the launcher and copying calculator answers; pairing devices that ask for a PIN, a passkey or a number check (see **Night light**, **Launcher** and **Bluetooth** below) |
+| Rust (`cargo`), once, to build `tools/skua-helper` | night light; clipboard history in the launcher and copying calculator answers; pairing devices that ask for a PIN, a passkey or a number check (see **Night light**, **Launcher** and **Bluetooth** below); the network pill without a script run every 4 s |
 | `blueman` (optional) | the "Bluetooth settings" button |
 | NetworkManager | the Wi-Fi tile and the list of Wi-Fi networks; `nm-connection-editor` for networks that need more than a password |
 | `pavucontrol`, PipeWire | right-click on volume or microphone; the volume and microphone pills and quick-settings controls, choosing the sound output and input |
-| `ip` (iproute2), `nm-connection-editor`, `nmcli` or `iwgetid` | the network pill (it reads "Offline" without `ip`); right-click on network; the Wi-Fi name |
+| `ip` (iproute2), `nm-connection-editor`, `nmcli` or `iwgetid` | the network pill without skua-helper (it reads "Offline" without `ip`); right-click on network; the Wi-Fi name without skua-helper or NetworkManager |
 | `tern` | the Tern pill — it hides itself when `tern` isn't on your PATH or in `~/.local/bin` |
 | tern-poke (a Tern plugin, not released yet; its engine runs on `python3`) | the PokeToken pill and the desktop pet — both stay hidden without it |
 
@@ -373,7 +373,9 @@ which part of the bar, edit `matugen/palette.json`.
   the bar starts with. After a `git pull` that changes the helper, run the same command again; the
   Bluetooth list says when the installed one is older. See `tools/skua-helper/README.md`.
 - **Your IP stays hidden:** the network pill shows only the Wi-Fi name until you click it; click
-  again to hide the IP. The choice is the file `~/.local/state/skua/show_ip`.
+  again to hide the IP. The choice is the file `~/.local/state/skua/show_ip`. With skua-helper
+  installed the pill changes the moment the network does; without it, the bar runs
+  `scripts/network-status.sh` every 4 s instead.
 - **Weather lookup:** the weather pill is on by default and asks a geolocation service
   (`ipwho.is`, or `wttr.in`) where you are, then fetches the forecast from Open-Meteo — no API
   key, but your IP is sent. Set `SKUA_WEATHER_LOCATION="City"` or
@@ -494,7 +496,7 @@ assets/logo/            the logo: app icon, the bird alone, and the heading for 
 assets/fonts/           Skerrie Round, the typeface of Skua's name in the settings window, and Skerrie Caps
 tests/                  unit tests for the script libraries (node --test tests/)
 tools/ascii/            generator for those frames and for animated ASCII wallpapers (needs node)
-tools/skua-helper/      Skua's helper program, in Rust: night light, clipboard history, Bluetooth pairing
+tools/skua-helper/      Skua's helper program, in Rust: night light, clipboard history, Bluetooth pairing, network status
 tools/build-shaders.sh  rebuilds the compiled shaders after a change to their sources
 .github/workflows/      the checks GitHub runs on every push: tests, linters, secret and dependency scanners
 ```

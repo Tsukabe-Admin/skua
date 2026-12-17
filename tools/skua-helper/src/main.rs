@@ -4,6 +4,7 @@
 //! skua-helper bluetooth     answer BlueZ's pairing questions (bluetooth.rs)
 //! skua-helper night-light   warm the screens' colours (night_light.rs, gamma.rs)
 //! skua-helper clipboard     keep a clipboard history (clipboard/mod.rs)
+//! skua-helper network       say what the network pill shows when it changes (network.rs)
 //! skua-helper --version
 //! ```
 //!
@@ -13,6 +14,7 @@
 mod bluetooth;
 mod clipboard;
 mod gamma;
+mod network;
 mod night_light;
 mod protocol;
 
@@ -24,6 +26,8 @@ jobs:
   bluetooth    answer BlueZ's pairing questions for Skua
   night-light  warm the screens' colours to a temperature Skua sends
   clipboard    keep Skua's clipboard history and answer pastes from it
+  network      tell Skua the default route, its address and the Wi-Fi name
+               whenever they change
 
   --version    print the version
 ";
@@ -33,6 +37,7 @@ fn main() -> ExitCode {
         Some("bluetooth") => bluetooth::run(),
         Some("night-light") => night_light::run(),
         Some("clipboard") => clipboard::run(),
+        Some("network") => network::run(),
         Some("--version" | "-V") => {
             println!("skua-helper {}", protocol::VERSION);
             ExitCode::SUCCESS
