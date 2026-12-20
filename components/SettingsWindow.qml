@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import "../singletons"
 
-// Skua's settings window: four tabs, switched by the chips at the top-left,
+// Skua's settings window: five tabs, switched by the chips at the top-left,
 // and Skua's icon and name at the top-right.
 //
 //   Layout     the bar's pill layout — opened by the tools pill's gear, a
@@ -13,6 +13,8 @@ import "../singletons"
 //              the tools pill's wallpaper button
 //   ASCII      the animated ASCII wallpaper and the bar's ASCII pill — opened
 //              by right-clicking the pill or `qs ipc call settings ascii`
+//   About      the version you have and what changed in each version, from
+//              CHANGELOG.md — opened by `qs ipc call settings about`
 //
 // Tab moves through a page's controls (Space or Enter presses, Left and Right
 // move a slider); the wallpaper and ASCII grids are picked with the pointer.
@@ -119,6 +121,12 @@ FloatingWindow {
                 selected: BarConfig.settingsTab === "ascii"
                 onClicked: BarConfig.settingsTab = "ascii"
             }
+
+            Chip {
+                text: "About"
+                selected: BarConfig.settingsTab === "about"
+                onClicked: BarConfig.settingsTab = "about"
+            }
         }
 
         Loader {
@@ -162,6 +170,17 @@ FloatingWindow {
             active: BarConfig.settingsTab === "ascii"
             sourceComponent: Component {
                 AsciiPage {}
+            }
+        }
+
+        Loader {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: tabs.bottom
+            anchors.bottom: parent.bottom
+            active: BarConfig.settingsTab === "about"
+            sourceComponent: Component {
+                AboutPage {}
             }
         }
     }

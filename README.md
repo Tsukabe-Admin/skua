@@ -487,7 +487,7 @@ components/             the bar and each of its pills, and the two looks' hosts 
 components/views/       what is inside each popup, shared by the Pills cards and the Frame drawers
 singletons/             shared pieces: theme, looks, settings, wallpaper, compositor connection (niri, Hyprland)
 shaders/                the Frame look's shadows: GLSL sources and the compiled .qsb files the bar loads
-scripts/                helpers: putting the wallpaper up, network status, IP hiding
+scripts/                helpers: putting the wallpaper up, network status, IP hiding, drafting a changelog entry
 themes/                 the ten built-in colour themes
 matugen/                an optional template, for driving the colours from your own matugen setup
 screenshots/            pictures for this page
@@ -499,6 +499,7 @@ tools/ascii/            generator for those frames and for animated ASCII wallpa
 tools/skua-helper/      Skua's helper program, in Rust: night light, clipboard history, Bluetooth pairing, network status
 tools/build-shaders.sh  rebuilds the compiled shaders after a change to their sources
 .github/workflows/      the checks GitHub runs on every push: tests, linters, secret and dependency scanners
+CHANGELOG.md            what changed in each version
 ```
 
 ## Coming from tern-bar
@@ -543,6 +544,13 @@ terminal inside Hyprland, which already has `HYPRLAND_INSTANCE_SIGNATURE`.
 
 Without `NIRI_SOCKET` (niri) or `HYPRLAND_INSTANCE_SIGNATURE` (Hyprland) the bar still starts, but
 workspaces and the window name stay empty.
+
+## Versions
+
+A version is named after the day it was made (`2026.12.20`; a second one that day would be
+`2026.12.20.1`). [CHANGELOG.md](CHANGELOG.md) lists what changed in each one, newest first. The
+settings window's **About** tab shows the version you have and that list
+(`quickshell ipc -c skua call settings about` opens it).
 
 ## Status
 

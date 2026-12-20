@@ -93,6 +93,12 @@ ShellRoot {
             return "ok";
         }
 
+        // The version you have and the changelog.
+        function about(): string {
+            BarConfig.toggleSettings("about");
+            return "ok";
+        }
+
         function close(): string {
             BarConfig.settingsOpen = false;
             return "ok";

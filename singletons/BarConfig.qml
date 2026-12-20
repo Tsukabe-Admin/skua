@@ -381,12 +381,12 @@ Singleton {
         return null;
     }
 
-    // Open the page on `tab` — "layout", "look", "wallpaper" or "ascii".
+    // Open the page on `tab` — "layout", "look", "wallpaper", "ascii" or "about".
     // Anything else falls back to the layout editor. A page already open stays
     // wherever it was opened (another workspace, another screen), so it is
     // brought forward, as Tern.open does with a Tern window.
     function openSettings(tab) {
-        root.settingsTab = (tab === "look" || tab === "wallpaper" || tab === "ascii") ? tab : "layout";
+        root.settingsTab = ["look", "wallpaper", "ascii", "about"].includes(tab) ? tab : "layout";
         if (!root.settingsOpen) {
             root.settingsOpen = true;
             return;
