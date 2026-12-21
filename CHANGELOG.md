@@ -5,6 +5,16 @@ What changed in each version of Skua, newest first. A version is named after the
 tab shows this file. `scripts/changelog-draft.sh` drafts the next entry from the commit titles
 (CONTRIBUTING.md says how a version is made).
 
+## 2026.12.20.1
+
+- Open **Wallpaper → Edit colours** to try a swatch, type a hex colour or pick a pixel from
+  the original image. Compare the draft with your current theme before applying it.
+- Use **Mix** to choose three accents separately. Main colours the focused workspace, Live
+  marks activity, and Apps colours the clock, the Tern label and secondary accents in apps.
+- Skua remembers your picks for each picture, even when wallpapers rotate. Apply **Auto** to
+  clear that picture's picks and let Matugen choose again.
+- Rebuild `skua-helper` for version 0.3.0 to enable the pixel picker and extra swatches.
+
 ## 2026.12.20
 
 The first version with a number. What Skua already does:
