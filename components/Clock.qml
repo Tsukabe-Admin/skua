@@ -15,5 +15,5 @@ BarItem {
     }
 
     text: "󰃭  " + Qt.formatDateTime(root.now, "ddd, MMM dd  󱑂  HH:mm")
-    fg: Theme.t1
+    fg: Theme.barDetail
 }

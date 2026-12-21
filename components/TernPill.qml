@@ -35,7 +35,7 @@ Row {
 
     BarItem {
         text: "Tern " + (Compositor.connected ? Tern.windowCount : "—")
-        fg: Compositor.connected ? Theme.t1 : Theme.t3
+        fg: Compositor.connected ? Theme.barDetail : Theme.t3
         onClicked: {
             if (root.launch)
                 root.launch();

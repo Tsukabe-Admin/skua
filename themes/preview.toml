@@ -1,0 +1,3 @@
+# Read colours only. Do not load installed templates, commands or image caches.
+[config]
+[templates]

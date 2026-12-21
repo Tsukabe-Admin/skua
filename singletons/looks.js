@@ -303,6 +303,14 @@ function readableOn(fg, grounds, ink, minRatio) {
     return color;
 }
 
+// Shared by the clock, Tern and the wallpaper preview. Assume white behind
+// translucent bars and leave room for both the pill and item hover tints.
+function barDetailInk(secondary, card, ink, accent, alpha) {
+    var ground = overColor("#ffffff", card, alpha);
+    return readableOn(secondary, [ground, overColor(ground, ink, 0.14),
+        overColor(ground, accent, 0.14)], ink, 4.8);
+}
+
 // The colours a style draws with, from the palette in use.
 //   palette: { card, ink, muted, dim, accent }, hex strings or QML colors
 // All results are opaque "#rrggbb". The "skua" style lays its plates over the

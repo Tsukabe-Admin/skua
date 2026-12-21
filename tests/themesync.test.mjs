@@ -7,7 +7,7 @@ import { test } from "node:test";
 // functions, no exports. Drop that line and it is ordinary JavaScript.
 const source = readFileSync(new URL("../singletons/themesync.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
-const lib = new Function(`${source}\nreturn { pickPreset, isUsablePreset, presetRoles, colorFile, paletteOf, matugenImageArgs };`)();
+const lib = new Function(`${source}\nreturn { pickPreset, isUsablePreset, presetRoles, colorFile, paletteOf, secondaryOf, matugenImageArgs };`)();
 const presets = JSON.parse(readFileSync(new URL("../themes/presets.json", import.meta.url), "utf8"));
 
 const roles = (id) => lib.presetRoles(lib.pickPreset(presets, id));
@@ -110,6 +110,16 @@ test("the palette comes out of matugen's real colour data", () => {
         card: "#0c0e13", ink: "#e2e2e9", muted: "#c4c6d0", dim: "#8e9099",
         faint: "#44474e", accent: "#aac7ff", live: "#dcbce0", bad: "#ffb4ab"
     });
+});
+
+test("bar details only take secondary from the matching Material file", () => {
+    const palette = lib.paletteOf(matugen);
+    assert.equal(lib.secondaryOf(matugen, palette), matugen.colors.secondary.dark.color);
+    assert.equal(lib.secondaryOf(null, palette), "");
+    assert.equal(lib.secondaryOf(matugen, { ...palette, live: "#ff8000" }), "");
+    const broken = structuredClone(matugen);
+    broken.colors.secondary.dark.color = "invalid";
+    assert.equal(lib.secondaryOf(broken, palette), "");
 });
 
 test("a theme writes exactly the roles matugen writes", () => {

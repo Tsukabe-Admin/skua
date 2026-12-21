@@ -148,10 +148,95 @@ function paletteOf(data) {
     return out;
 }
 
+// The files land separately, and external themes may only write palette.json.
+// Don't carry the previous wallpaper's secondary over to the new palette.
+function secondaryOf(doc, palette) {
+    if (!doc || !doc.colors || !doc.colors.secondary || !doc.colors.secondary.dark)
+        return "";
+    var hex = doc.colors.secondary.dark.color;
+    if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex))
+        return "";
+    for (var key in PALETTE_ROLES) {
+        var entry = doc.colors[PALETTE_ROLES[key]];
+        if (!entry || !entry.dark || !palette[key] || entry.dark.color !== palette[key])
+            return "";
+    }
+    return hex;
+}
+
 // matugen's arguments for colours taken from `image`. --contrast takes the `=`
 // form: a negative value such as -0.5 would otherwise be read as a flag. -j hex
 // prints the colours as JSON while matugen still renders your own templates.
 function matugenImageArgs(image, scheme, contrast) {
     return ["image", "-t", scheme, "--contrast=" + contrast, "--source-color-index", "0",
         "-j", "hex", image];
+}
+
+// Use a config with no templates or image cache. The real config is read
+// only by the existing Apply path (matugen json or automatic image mode).
+function dryRun(dir, args) {
+    return ["sh", "-c", "exec matugen \"$@\"", "skua-preview", "--config",
+        dir + "/themes/preview.toml", "--dry-run"].concat(args);
+}
+
+// Hash stdin, not the path printed by sha256sum: names can have newlines.
+// Only needed in the editor or when there are saved picks to look up.
+function identify(path) {
+    return ["sh", "-c", "test -f \"$1\" && exec sha256sum < \"$1\"", "skua-image", path];
+}
+
+function fingerprint(text) {
+    var match = /^([0-9a-f]{64})\s/.exec(text);
+    return match ? match[1] : "";
+}
+
+function automatic() {
+    return { mode: "auto", pins: [null, null, null] };
+}
+
+// Store the pixel as well as its hex, so a later edit can show the original
+// marker. A typed colour or a suggested swatch has no image coordinates.
+function recipes(raw, schemes) {
+    var saved = {};
+    if (!raw || typeof raw !== "object") return saved;
+    Object.keys(raw).forEach(function (hash) {
+        var r = raw[hash];
+        if (!/^[0-9a-f]{64}$/.test(hash) || !r || (r.mode !== "one" && r.mode !== "mix")
+                || !Array.isArray(r.pins) || r.pins.length !== 3 || schemes.indexOf(r.scheme) < 0
+                || typeof r.contrast !== "number" || !(r.contrast >= -1 && r.contrast <= 1))
+            return;
+        var pins = r.pins.map(function (p, i) {
+            if ((r.mode === "one" && i > 0) || !p || typeof p.hex !== "string"
+                    || !/^#[0-9a-f]{6}$/i.test(p.hex))
+                return null;
+            var pin = { hex: p.hex.toLowerCase() };
+            if (Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0) {
+                pin.x = p.x;
+                pin.y = p.y;
+                pin.size = p.size === 5 ? 5 : 1;
+            }
+            return pin;
+        });
+        if (pins.some(Boolean))
+            saved[hash] = { mode:r.mode, pins:pins, scheme:r.scheme, contrast:r.contrast };
+    });
+    return saved;
+}
+
+// A partial document must not silently substitute Theme's built-in colours.
+// Derive the expected names from the preset expansion, not a second role list.
+var requiredRoles = null;
+function complete(doc) {
+    if (!doc || !doc.colors) return false;
+    if (!requiredRoles) {
+        var sample = {};
+        PRESET_KEYS.forEach(function (key) { sample[key] = "#000000"; });
+        requiredRoles = Object.keys(presetRoles(sample));
+    }
+    return requiredRoles.every(function (key) {
+        var entry = doc.colors[key];
+        return entry && ["dark", "light", "default"].every(function (mode) {
+            return entry[mode] && /^#[0-9a-f]{6}$/i.test(entry[mode].color);
+        });
+    });
 }

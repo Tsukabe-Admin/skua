@@ -10,7 +10,7 @@ const load = (file, names) => new Function(
     + "\nreturn { " + names + " };"
 )();
 const looks = load("singletons/looks.js",
-    "LOOKS, normalizeLook, nextLook, normalizeLookOptions, STYLES, DEFAULT_STYLE, STYLE_META, normalizeStyle, nextStyle, overColor, readableOn, styleTokens, contrastRatio");
+    "LOOKS, normalizeLook, nextLook, normalizeLookOptions, STYLES, DEFAULT_STYLE, STYLE_META, normalizeStyle, nextStyle, overColor, readableOn, barDetailInk, styleTokens, contrastRatio");
 const sync = load("singletons/themesync.js", "presetRoles, colorFile, paletteOf");
 const presets = JSON.parse(readFileSync(join(here, "../themes/presets.json"), "utf8"));
 
@@ -63,6 +63,17 @@ test("overColor mixes two colours and readableOn only changes a colour that does
     assert.notEqual(lifted, "#505050");
     assert.ok(looks.contrastRatio(lifted, "#101010") >= 4.5);
     assert.ok(looks.contrastRatio(lifted, "#202020") >= 4.5);
+});
+
+test("clock and Tern preserve a readable secondary and lift a dark one over a bright backdrop", () => {
+    const { card, ink, accent } = palettes[0];
+    for (const alpha of [1, 0.92]) {
+        assert.equal(looks.barDetailInk("#faabb0", card, ink, accent, alpha), "#faabb0");
+        const lifted = looks.barDetailInk("#583a44", card, ink, accent, alpha);
+        const white = looks.overColor("#ffffff", card, alpha);
+        const hover = looks.overColor(looks.overColor(white, ink, 0.06), ink, 0.06);
+        assert.ok(looks.contrastRatio(lifted, hover) >= 4.5);
+    }
 });
 
 test("the skua style keeps its tint on Skua's own colours and only lifts the faint text", () => {

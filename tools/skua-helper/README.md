@@ -10,6 +10,8 @@ process of its own, so one job failing never stops another.
 | `skua-helper night-light` | warms the screens' colours (night light) through the compositor's gamma control |
 | `skua-helper clipboard` | keeps the clipboard history the launcher lists after `;`, and puts an entry back on the clipboard (replaces cliphist and wl-clipboard) |
 | `skua-helper network` | tells the bar the default route's interface, its address and the Wi-Fi name the moment one changes (replaces running `scripts/network-status.sh` every 4 s) |
+| `skua-helper wallpaper` | suggests extra colours and samples original pixels while the Wallpaper colour editor is open |
+| `skua-helper render` | checks a reviewed palette and renders file templates in a private folder before installing them on Apply |
 
 ```sh
 cargo install --path tools/skua-helper --root ~/.local    # from the repository's top folder

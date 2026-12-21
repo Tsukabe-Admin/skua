@@ -47,6 +47,7 @@ Singleton {
         preset: "catppuccin-mocha",
         scheme: "scheme-tonal-spot",
         contrast: 0,
+        recipes: {},
         favorites: [],
         rotate: false,
         rotateMinutes: 30,
@@ -201,6 +202,7 @@ Singleton {
             preset: (typeof o.preset === "string" && o.preset !== "") ? o.preset : d.preset,
             scheme: root.pickFrom(o.scheme, root.schemes, d.scheme),
             contrast: root.clampNumber(o.contrast, -1, 1, d.contrast),
+            recipes: ThemeSync.recipes(o.recipes, root.schemes),
             favorites: favorites,
             rotate: o.rotate === true,
             rotateMinutes: (root.rotateChoices.indexOf(o.rotateMinutes) !== -1)
@@ -345,16 +347,25 @@ Singleton {
         root.runThemeSync();
     }
 
-    function setScheme(scheme) {
-        root.update({ scheme: scheme });
-        if (root.settings.colorSource === "wallpaper")
-            root.runThemeSync();
-    }
-
-    function setContrast(value) {
-        root.update({ contrast: value });
-        if (root.settings.colorSource === "wallpaper")
-            root.runThemeSync();
+    // The editor rechecks the file's fingerprint before handing over the
+    // exact document it showed. Never queue an edit behind another image.
+    function applyColours(image, hash, recipe, document) {
+        if (root.themeBusy || root.settings.colorSource !== "wallpaper"
+                || root.current("*") !== image || !hash || !ThemeSync.complete(document))
+            return false;
+        const saved = Object.assign({}, root.settings.recipes);
+        const patch = { recipes: saved };
+        if (recipe.mode === "auto") {
+            delete saved[hash];
+            patch.scheme = recipe.scheme;
+            patch.contrast = recipe.contrast;
+        } else {
+            saved[hash] = recipe;
+        }
+        root.themeBusy = true;
+        root.saveFailure = "";
+        root.installColours(document, image, patch);
+        return true;
     }
 
     function setFolder(path) {
@@ -533,7 +544,67 @@ Singleton {
     // A failed write of either file. The write may report after the run has moved
     // on, so finishThemeSync() shows it rather than a success.
     property string saveFailure: ""
-    readonly property string colorsPath: BarConfig.stateDir + "/colors.json"
+
+    property string templateError: ""
+
+    // File-only Matugen setups can be rendered and checked in private before
+    // any of the app or bar files change. Arbitrary Matugen commands and
+    // custom output semantics stay with the original JSON renderer.
+    function installColours(document, image, patch) {
+        root.templateError = "";
+        install.label = image.slice(image.lastIndexOf("/") + 1);
+        install.patch = patch;
+        install.document = document;
+        if (SkuaHelper.installed && !SkuaHelper.outdated)
+            install.running = true;
+        else
+            install.direct();
+    }
+
+    Process {
+        id: install
+        property string label
+        property var document
+        property var patch
+        command: ["sh", "-c", "exec skua-helper render"]
+        stdinEnabled: true
+        onStarted: write(JSON.stringify({ state: BarConfig.stateDir, document: document,
+            palette: ThemeSync.paletteOf(document) }) + "\n")
+        function direct() {
+            if (patch)
+                root.update(patch);
+            root.applyDocument(document, label);
+            document = null;
+            patch = null;
+        }
+        onExited: (code, status) => {
+            if (code === 3) {
+                direct();
+                return;
+            }
+            if (code !== 0) {
+                root.finishThemeSync("Could not install colours. Check Matugen templates and file permissions.");
+            } else {
+                if (patch)
+                    root.update(patch);
+                root.themeLabel = label;
+                Theme.reloadPalette();
+                root.runThemeHook();
+            }
+            document = null;
+            patch = null;
+        }
+    }
+
+    function applyDocument(document, label) {
+        if (!root.writeColours(JSON.stringify(document, null, 2), label))
+            return;
+        root.templateError = "";
+        templatesProcess.command = ["sh", "-c",
+            "command -v matugen >/dev/null 2>&1 || exit 0; exec matugen json \"$1\" >/dev/null",
+            "skua-theme", Theme.colorsPath];
+        templatesProcess.running = true;
+    }
 
     function runThemeSync() {
         if (root.themeBusy) {
@@ -550,16 +621,57 @@ Singleton {
                 root.finishThemeSync("Couldn't recolour: themes/presets.json has no usable theme");
                 return;
             }
-            const colours = JSON.stringify(ThemeSync.colorFile(ThemeSync.presetRoles(preset)), null, 2);
-            if (!root.writeColours(colours, preset.name))
-                return;
-            templatesProcess.command = ["sh", "-c",
-                "command -v matugen >/dev/null 2>&1 || exit 0; exec matugen json \"$1\" >/dev/null",
-                "skua-theme", root.colorsPath];
-            templatesProcess.running = true;
+            root.applyDocument(ThemeSync.colorFile(ThemeSync.presetRoles(preset)), preset.name);
             return;
         }
 
+        root.templateError = "";
+        const image = root.current("*");
+        if (image && Object.keys(s.recipes).length) {
+            lookup.command = ThemeSync.identify(image);
+            lookup.running = true;
+        } else {
+            root.automaticColours();
+        }
+    }
+
+    // The same path handles selection, restore from preset and timer rotation.
+    // The pending flag covers a change of image or colour source mid-lookup.
+    Process {
+        id: lookup
+        stdout: StdioCollector { id: digest }
+        onExited: (code, status) => {
+            if (root.pendingThemeSync) {
+                root.finishThemeSync("");
+                return;
+            }
+            const recipe = root.settings.recipes[ThemeSync.fingerprint(digest.text)];
+            if (code === 0 && recipe) {
+                // A different file can now occupy the same path. The editor
+                // caches within one visit; rotation always starts fresh.
+                restoreColours.cache = {};
+                restoreColours.generate(root.current("*"), recipe.scheme, recipe.contrast, recipe);
+            } else {
+                root.automaticColours();
+            }
+        }
+    }
+
+    ColourJob {
+        id: restoreColours
+        onFailed: message => root.finishThemeSync(message)
+        onReady: document => {
+            if (root.pendingThemeSync)
+                root.finishThemeSync("");
+            else {
+                const image = root.current("*");
+                root.installColours(document, image, null);
+            }
+        }
+    }
+
+    function automaticColours() {
+        const s = root.settings;
         // 127: no matugen; 4: no image, or it is gone; 1: matugen failed (its own
         // exit code is not passed on, so it can never be mistaken for the other
         // two). matugen is checked first, so its message is the one shown when
@@ -582,7 +694,7 @@ Singleton {
             root.finishThemeSync("Couldn't recolour: matugen's colour data was not readable");
             return false;
         }
-        root.writeFile(colorsFile, root.colorsPath, text);
+        root.writeFile(colorsFile, Theme.colorsPath, text);
         root.writeFile(paletteFile, BarConfig.palettePath, JSON.stringify(palette, null, 2) + "\n");
         if (root.saveFailure !== "") {
             root.finishThemeSync("");
@@ -612,7 +724,7 @@ Singleton {
             "[ -x \"$1\" ] || exit 0; limit=$2; shift 2; "
             + "if command -v timeout >/dev/null 2>&1; then exec timeout -k 5 \"$limit\" \"$@\"; fi; exec \"$@\"",
             "skua-theme-hook", BarConfig.configDir + "/theme-hook.sh", String(root.hookSeconds),
-            BarConfig.configDir + "/theme-hook.sh", root.colorsPath, root.themeLabel];
+            BarConfig.configDir + "/theme-hook.sh", Theme.colorsPath, root.themeLabel];
         hookProcess.running = true;
     }
 
@@ -644,13 +756,13 @@ Singleton {
         }
     }
 
-    // A theme's colours through your own matugen templates, when matugen is installed.
+    // Presets and reviewed colour documents use the same template renderer.
     Process {
         id: templatesProcess
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0)
-                console.warn("Wallpaper: matugen could not render every template; Skua itself was recoloured");
+                root.templateError = "Skua was recoloured, but Matugen could not render every app template";
             root.runThemeHook();
         }
     }
@@ -666,8 +778,9 @@ Singleton {
                 console.warn("Wallpaper: theme-hook.sh exited " + exitCode);
             // The colours are in place either way; the page says why the apps
             // the hook reloads may not have followed.
-            root.finishThemeSync(stopped
-                ? "theme-hook.sh did not finish within " + root.hookSeconds + " s and was stopped" : "");
+            root.finishThemeSync(root.templateError || (stopped
+                ? "theme-hook.sh did not finish within " + root.hookSeconds + " s and was stopped"
+                : exitCode !== 0 ? "theme-hook.sh exited " + exitCode : ""));
         }
     }
 

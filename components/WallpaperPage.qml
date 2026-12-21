@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import "../singletons"
 
@@ -190,6 +191,7 @@ Item {
     // ── Left: the grid and what narrows it ─────────────────────────────────
     Item {
         id: main
+        visible: !editor.active
         anchors.left: parent.left
         anchors.right: sidebar.left
         anchors.top: parent.top
@@ -407,6 +409,7 @@ Item {
     // ── Right: everything about how it is drawn and coloured ───────────────
     Flickable {
         id: sidebar
+        visible: !editor.active
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -423,6 +426,41 @@ Item {
             id: side
             width: sidebar.width
             spacing: 18
+
+            Column {
+                width: side.width
+                spacing: 8
+
+                SectionTitle { text: "Colours" }
+
+                SwitchRow {
+                    id: matugenSwitch
+                    width: side.width
+                    text: "Colours from wallpaper (matugen)"
+                    on: Wallpaper.settings.colorSource === "wallpaper"
+                    onToggled: Wallpaper.setColorSource(matugenSwitch.on ? "preset" : "wallpaper")
+                }
+
+                Chip {
+                    id: editColours
+                    visible: matugenSwitch.on
+                    enabled: Wallpaper.current("*") !== ""
+                    text: "Edit colours"
+                    onClicked: editor.active = true
+                }
+
+                Text {
+                    width: side.width
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: Theme.textFaint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    text: !matugenSwitch.on ? "Pick a theme below. Wallpaper changes keep these colours."
+                        : editColours.enabled ? "Pick from the All screens image, change scheme or preview a mix."
+                        : "Choose an All screens wallpaper to edit colours."
+                }
+            }
 
             // Fill ─────────────────────────────────────────────────────────────
             Column {
@@ -583,79 +621,11 @@ Item {
                 width: side.width
                 spacing: 10
 
-                SectionTitle { text: "Colours" }
-
-                SwitchRow {
-                    id: matugenSwitch
-                    width: side.width
-                    text: "Colours from wallpaper (matugen)"
-                    on: Wallpaper.settings.colorSource === "wallpaper"
-                    // `on` is the state being left, not the one being entered:
-                    // switching it off means the preset themes.
-                    onToggled: Wallpaper.setColorSource(matugenSwitch.on ? "preset" : "wallpaper")
-                }
-
-                Text {
-                    textFormat: Text.PlainText
-                    width: side.width
-                    wrapMode: Text.WordWrap
-                    color: Theme.textFaint
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    text: (Wallpaper.settings.colorSource === "wallpaper")
-                        ? "Colours follow the All screens wallpaper."
-                        : "Pick a theme. Wallpaper changes keep these colours."
-                }
-
-                // matugen on: the scheme and contrast matugen reads the image with.
-                Column {
-                    width: side.width
-                    spacing: 8
-                    visible: Wallpaper.settings.colorSource === "wallpaper"
-
-                    Flow {
-                        width: side.width
-                        spacing: 6
-
-                        Repeater {
-                            model: Wallpaper.schemes
-
-                            delegate: Chip {
-                                required property string modelData
-                                required property int index
-                                text: Wallpaper.schemeNames[index]
-                                selected: Wallpaper.settings.scheme === modelData
-                                onClicked: Wallpaper.setScheme(modelData)
-                            }
-                        }
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        text: "Contrast: " + (contrastSlider.shownValue === 0
-                            ? "Standard"
-                            : (contrastSlider.shownValue > 0 ? "+" : "") + contrastSlider.shownValue.toFixed(2).replace(/0$/, ""))
-                        color: Theme.textFaint
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                    }
-
-                    SettingsSlider {
-                        id: contrastSlider
-                        width: side.width
-                        from: -1
-                        to: 1
-                        stepSize: 0.25
-                        value: Wallpaper.settings.contrast
-                        onCommitted: (v) => Wallpaper.setContrast(v)
-                    }
-                }
-
-                // matugen off: one card per preset theme.
+                visible: !matugenSwitch.on
+                SectionTitle { text: "Preset themes" }
                 Column {
                     width: side.width
                     spacing: 6
-                    visible: Wallpaper.settings.colorSource === "preset"
 
                     Repeater {
                         model: Wallpaper.presets
@@ -793,6 +763,7 @@ Item {
     // one on the page itself never sees a click a button below has taken.
     Item {
         id: clickWatch
+        visible: !editor.active
         anchors.fill: parent
 
         PointHandler {
@@ -801,6 +772,21 @@ Item {
                 if (clickPoint.active && fillField.activeFocus
                         && !fillBox.contains(fillBox.mapFromItem(clickWatch, clickPoint.point.position)))
                     searchField.forceActiveFocus();
+            }
+        }
+    }
+
+    Loader {
+        id: editor
+        anchors.fill: parent
+        active: false
+        focus: active
+        sourceComponent: Component {
+            ColourEditor {
+                onClosed: {
+                    editor.active = false;
+                    editColours.forceActiveFocus();
+                }
             }
         }
     }

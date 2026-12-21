@@ -147,7 +147,7 @@ Each one is only needed for the part it powers; the rest of the bar works withou
 | Program | Used for |
 |---|---|
 | `awww` (and its `awww-daemon`) | setting the wallpaper (Wallpaper tab) |
-| `matugen` | colours taken from the wallpaper (the built-in themes don't need it) |
+| `matugen` (tested with 4.2.0), `sha256sum` | colours taken from the wallpaper and saved picks (the built-in themes don't need them) |
 | `swaylock` | Lock and Suspend (without it `loginctl lock-session` is sent instead, which only locks if a screen locker is listening for it) |
 | `brightnessctl`, `/sys/class/backlight` | the screen brightness slider in quick settings and the brightness OSD (hidden when no backlight device exists) |
 | `checkupdates` (`pacman-contrib`), `paru` or `yay` | the package updates pill (hidden when 0 updates are pending or `pacman` is absent); a click runs the upgrade with `paru`, `yay` or `sudo pacman -Syu` |
@@ -155,7 +155,7 @@ Each one is only needed for the part it powers; the rest of the bar works withou
 | `systemd` (`systemctl`, `loginctl`, `busctl`, `udevadm`) | Suspend, Reboot and Power off; Lock when swaylock is missing; finding the power-profile service; backlight uevents |
 | `power-profiles-daemon`, UPower | the power profile switch; the system battery pill (hidden on desktops without a battery) |
 | BlueZ | the Bluetooth tile; finding, pairing, connecting and forgetting devices |
-| Rust (`cargo`), once, to build `tools/skua-helper` | night light; clipboard history in the launcher and copying calculator answers; pairing devices that ask for a PIN, a passkey or a number check (see **Night light**, **Launcher** and **Bluetooth** below); the network pill without a script run every 4 s |
+| Rust (`cargo`), once, to build `tools/skua-helper` | picking wallpaper pixels and extra swatches; night light; clipboard history and copying calculator answers; pairing devices that ask for a PIN, a passkey or a number check (see **Night light**, **Launcher** and **Bluetooth** below); the network pill without a script run every 4 s |
 | `blueman` (optional) | the "Bluetooth settings" button |
 | NetworkManager | the Wi-Fi tile and the list of Wi-Fi networks; `nm-connection-editor` for networks that need more than a password |
 | `pavucontrol`, PipeWire | right-click on volume or microphone; the volume and microphone pills and quick-settings controls, choosing the sound output and input |
@@ -244,8 +244,36 @@ pick. Without a wallpaper or matugen, it keeps its built-in dark blue colours. T
 the dark variant, whatever the wallpaper. Warning and OK colours stay yellow and green so they keep
 their meaning.
 
-If you already use matugen for other apps, nothing extra is needed: the same run also renders
-the templates in your `~/.config/matugen/config.toml`.
+Open **Wallpaper → Edit colours** to compare a draft with the current theme. The scheme and
+contrast controls live here too. Nothing is written or reloaded until **Apply colours**.
+**Cancel** or Esc discards the draft. Choosing a wallpaper in the normal grid still applies it
+immediately.
+
+- **Auto** uses Matugen's first ranked colour. Applying Auto clears this picture's pins and sets
+  the shared scheme and contrast for unpinned pictures.
+- **One** uses a swatch, a six-digit hex value (**Set**) or a pixel as Matugen's source. Click the
+  picture, scroll to zoom, drag to pan, or move a pixel at a time with the arrow keys and press
+  Enter. **1 px** switches to a 5×5 median for noisy areas.
+- **Mix** lets you pick **Main** (focused workspace and controls), **Live** (activity) and
+  **Apps** (the clock, the Tern label and secondary accents in app templates). Select a row, then pick a
+  colour. **Swap** exchanges it with the row you choose next; **Unpin** follows the scheme.
+  The displayed colour can be lighter or darker than the pick for legibility. Monochrome
+  temporarily suspends pins. The contrast readout checks the accent against its label, the card,
+  the surface and the selection background; it isn't a guarantee about every app or backdrop.
+
+One and Mix are saved by image contents, including their own scheme and contrast. Rotation and
+renaming keep your choices; replacing a file with different contents starts on Auto. Only the
+*All screens* image determines the colours. Presets leave your saved picks alone.
+
+Rebuild `skua-helper` for original pixels, the extra **More colours** swatches and staged
+installation: `cargo install --path tools/skua-helper --root ~/.local --locked`. The picker
+reads JPEG, PNG, GIF and WebP (first frame, up to 64 megapixels). Matugen's swatches and
+typed colours work without the helper.
+
+App templates in `~/.config/matugen/config.toml` follow the same theme. On Apply and when
+restoring saved picks, the helper first renders simple input/output file templates in a private
+folder. A failed render leaves the previous colours in place. Configs with custom commands or
+other options, and installations without the helper, use Matugen's normal direct renderer.
 
 ### Built-in themes
 
@@ -496,7 +524,7 @@ assets/logo/            the logo: app icon, the bird alone, and the heading for 
 assets/fonts/           Skerrie Round, the typeface of Skua's name in the settings window, and Skerrie Caps
 tests/                  unit tests for the script libraries (node --test tests/)
 tools/ascii/            generator for those frames and for animated ASCII wallpapers (needs node)
-tools/skua-helper/      Skua's helper program, in Rust: night light, clipboard history, Bluetooth pairing, network status
+tools/skua-helper/      Skua's Rust helper: night light, clipboard, Bluetooth, network and wallpaper colours
 tools/build-shaders.sh  rebuilds the compiled shaders after a change to their sources
 .github/workflows/      the checks GitHub runs on every push: tests, linters, secret and dependency scanners
 CHANGELOG.md            what changed in each version

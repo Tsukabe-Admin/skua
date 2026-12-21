@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "looks.js" as LooksLib
+import "themesync.js" as ThemeSync
 
 // Colors follow the wallpaper or a preset theme. The Wallpaper tab's recolour
 // (singletons/Wallpaper.qml) writes ~/.local/state/skua/palette.json; this
@@ -17,6 +18,7 @@ Singleton {
     id: root
 
     readonly property string palettePath: BarConfig.palettePath
+    readonly property string colorsPath: BarConfig.stateDir + "/colors.json"
 
     // Parsed palette; {} when the file is missing or not valid JSON.
     readonly property var palette: {
@@ -42,14 +44,34 @@ Singleton {
         onFileChanged: reload()
     }
 
+    // Keep the eight-key palette compatible with external wallpaper tools.
+    // The full Material file also carries secondary, used for bar details.
+    FileView {
+        id: materialFile
+        path: root.colorsPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        readonly property var document: {
+            try { return JSON.parse(text()); }
+            catch (e) { return null; }
+        }
+    }
+    readonly property string secondary: ThemeSync.secondaryOf(materialFile.document, root.palette)
+    readonly property color barDetail: root.secondary
+        ? LooksLib.barDetailInk(root.secondary, root.card, root.t1, root.accent, Looks.activeSpec.frameAlpha)
+        : root.t1
+
     // The Wallpaper tab just wrote a new palette. Toggling watchChanges rebuilds
     // the file watcher, then the file is read at once. Needed on a fresh
     // install: ~/.local/state/skua did not exist when the bar started, so
     // the watcher had no folder to watch and would never see the first palette.
     function reloadPalette() {
-        paletteFile.watchChanges = false;
-        paletteFile.watchChanges = true;
-        paletteFile.reload();
+        for (const file of [paletteFile, materialFile]) {
+            file.watchChanges = false;
+            file.watchChanges = true;
+            file.reload();
+        }
     }
 
     // The same at start, for a palette written by anything else: matugen run

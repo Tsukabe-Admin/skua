@@ -27,3 +27,4 @@ singleton ClipboardHistory 1.0 ClipboardHistory.qml
 singleton Plugins 1.0 Plugins.qml
 BarPlugin 1.0 BarPlugin.qml
 HelperJob 1.0 HelperJob.qml
+ColourJob 1.0 ColourJob.qml
