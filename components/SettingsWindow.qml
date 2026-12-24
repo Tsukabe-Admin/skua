@@ -51,7 +51,7 @@ FloatingWindow {
         Keys.onEscapePressed: BarConfig.settingsOpen = false
 
         // Skua's icon and its name, in the face of a product's name
-        // (Theme.nameFamily, Skerrie Round), at Skerrie's size for a name: at
+        // (Theme.nameFamily, Luodo Round), at Luodo's size for a name: at
         // 24 px its capitals are 17 px, about half the icon, and sit in the
         // middle of their line.
         Row {

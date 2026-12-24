@@ -223,13 +223,13 @@ Singleton {
     // The drawers and the settings window use two sizes: fontSize for everything
     // that is read, fontSizeHead for a heading. Nothing is smaller than fontSize.
     readonly property int fontSizeHead: 17
-    // Skerrie Round sets Skua's name in the settings window. The bar and
+    // Luodo Round sets Skua's name in the settings window. The bar and
     // every sentence stay in the font above. Read the family from the bundled
     // file so nothing has to be installed.
     readonly property string nameFamily: nameFace.name
 
     FontLoader {
         id: nameFace
-        source: Qt.resolvedUrl("../assets/fonts/SkerrieRound.ttf")
+        source: Qt.resolvedUrl("../assets/fonts/LuodoRound.ttf")
     }
 }
